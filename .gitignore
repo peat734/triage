@@ -5,11 +5,5 @@ build/
 Zadanie-HW.pdf
 Triage_opis_projektu.pdf
 Triage_ustalenia_techniczne.pdf
-platformio.ini
-platformio_szkic.py
 .pio/
-testy/test_epapier/
-testy/test_nfc/
-testy/test_ledbuzzer/
-testy/test_led/
-testy/test_buzzer/
+*.ino.cpp

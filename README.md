@@ -18,6 +18,8 @@ bramka/
   bramka.ino            setup() i loop()                                  (O2 scala)
   lora.h/.cpp           odbiór, potwierdzenia, komendy                    (O2)
   strona.h/.cpp         Wi-Fi TRIAGE, serwer, strona dla tabletu          (O3)
+  oled.h/.cpp           OLED 1,3" SH1106: liczba pacjentow i alarmy        (O3)
+  buzzer.h/.cpp         aktywny buzzer bramki (GPIO4) przy alarmach        (O3)
 testy/
   test_<nazwa>/         samodzielny szkic do sprawdzenia jednej części sprzętu
 ```
@@ -26,7 +28,7 @@ testy/
 
 - Pakiet płytek **esp32** (Espressif), płytka **ESP32S3 Dev Module**.
 - **Tools → USB CDC On Boot: Enabled**, wtedy Serial Monitor działa przez gniazdo **USB** płytki.
-- Biblioteki (Library Manager): SparkFun MAX3010x Pulse and Proximity Sensor Library, SparkFun TMP117, GxEPD2, MFRC522 (miguelbalboa), Adafruit NeoPixel, LoRa (Sandeep Mistry).
+- Biblioteki (Library Manager): SparkFun MAX3010x Pulse and Proximity Sensor Library, SparkFun TMP117, GxEPD2, MFRC522 (miguelbalboa), Adafruit NeoPixel, LoRa (Sandeep Mistry), Adafruit SH110X (OLED bramki).
 
 ## Zasady
 
