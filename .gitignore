@@ -5,3 +5,6 @@ build/
 Zadanie-HW.pdf
 Triage_opis_projektu.pdf
 Triage_ustalenia_techniczne.pdf
+platformio.ini
+platformio_szkic.py
+.pio/
