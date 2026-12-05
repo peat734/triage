@@ -8,3 +8,5 @@ Triage_ustalenia_techniczne.pdf
 platformio.ini
 platformio_szkic.py
 .pio/
+testy/test_epapier/
+testy/test_nfc/

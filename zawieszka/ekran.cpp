@@ -6,6 +6,7 @@
 #include <Fonts/FreeSansBold18pt7b.h>
 #include <GxEPD2_BW.h>
 
+#include "nfc.h"
 #include "wspolne.h"
 
 using Sterownik = GxEPD2_290_T94_V2;
@@ -15,6 +16,12 @@ static GxEPD2_BW<Sterownik, Sterownik::HEIGHT> ekran(
 
 static constexpr unsigned long ODSWIEZANIE_MS = 3UL * 60UL * 1000UL;
 static constexpr unsigned long MIN_ODSTEP_MS = 5000;
+static constexpr unsigned long MINUTA_MS = 60UL * 1000UL;
+static constexpr unsigned long MINUT_W_GODZINIE = 60;
+static constexpr int DZIELNIK_BATERII = 2;
+static constexpr int BRAK_BATERII_MV = 2500;
+static constexpr int BATERIA_PUSTA_MV = 3300;
+static constexpr int BATERIA_PELNA_MV = 4200;
 
 struct StanEkranu {
   char kolor;
@@ -67,25 +74,61 @@ static String tekstTemperatury() {
   return String(temperatura, 1) + "C";
 }
 
+static String tekstSprawdzenia() {
+  if (sprawdzil.length() == 0) {
+    return "-";
+  }
+  if (nfcChwilaSprawdzenia() == 0) {
+    return sprawdzil;
+  }
+  unsigned long minuty = (millis() - nfcChwilaSprawdzenia()) / MINUTA_MS;
+  if (minuty == 0) {
+    return sprawdzil + " teraz";
+  }
+  if (minuty < MINUT_W_GODZINIE) {
+    return sprawdzil + " " + String(minuty) + " min";
+  }
+  return sprawdzil + " " + String(minuty / MINUT_W_GODZINIE) + " h";
+}
+
+int bateriaProcent() {
+  int miliwolty = analogReadMilliVolts(PIN_BATERIA) * DZIELNIK_BATERII;
+  if (miliwolty < BRAK_BATERII_MV) {
+    return -1;
+  }
+  return constrain(map(miliwolty, BATERIA_PUSTA_MV, BATERIA_PELNA_MV, 0, 100), 0, 100);
+}
+
 static void pisz(const GFXfont* czcionka, int16_t x, int16_t y, const String& tekst) {
   ekran.setFont(czcionka);
   ekran.setCursor(x, y);
   ekran.print(tekst);
 }
 
-static void piszNaSrodku(const GFXfont* czcionka, int16_t y, const String& tekst) {
+static int16_t szerokoscTekstu(const GFXfont* czcionka, const String& tekst) {
   int16_t x1, y1;
   uint16_t szerokosc, wysokosc;
   ekran.setFont(czcionka);
-  ekran.getTextBounds(tekst, 0, y, &x1, &y1, &szerokosc, &wysokosc);
-  ekran.setCursor((ekran.width() - szerokosc) / 2 - x1, y);
-  ekran.print(tekst);
+  ekran.getTextBounds(tekst, 0, 0, &x1, &y1, &szerokosc, &wysokosc);
+  return szerokosc + x1;
+}
+
+static void piszNaSrodku(const GFXfont* czcionka, int16_t y, const String& tekst) {
+  pisz(czcionka, (ekran.width() - szerokoscTekstu(czcionka, tekst)) / 2, y, tekst);
+}
+
+static void piszDoPrawej(const GFXfont* czcionka, int16_t y, const String& tekst) {
+  pisz(czcionka, ekran.width() - szerokoscTekstu(czcionka, tekst) - 4, y, tekst);
 }
 
 static void rysujKarte() {
   ekran.fillScreen(GxEPD_WHITE);
   ekran.setTextColor(GxEPD_BLACK);
   pisz(&FreeSansBold12pt7b, 4, 20, String(ID_ZAWIESZKI) + "  " + (imie.length() ? imie : String("NN")));
+  int bateria = bateriaProcent();
+  if (bateria >= 0) {
+    piszDoPrawej(&FreeSans9pt7b, 18, String(bateria) + "%");
+  }
 
   ekran.fillRect(0, 28, ekran.width(), 34, GxEPD_BLACK);
   ekran.setTextColor(GxEPD_WHITE);
@@ -100,36 +143,29 @@ static void rysujKarte() {
   pisz(&FreeSansBold12pt7b, 94, 86, "SpO2 " + liczbaLubBrak(spo2, "%"));
   pisz(&FreeSansBold12pt7b, 230, 86, tekstTemperatury());
   pisz(&FreeSansBold9pt7b, 4, 106, opisStanu());
-  pisz(&FreeSans9pt7b, 4, 124,
-       "Wynik: " + liczbaLubBrak(wynik, "") + "   Sprawdzony: " + (sprawdzil.length() ? sprawdzil : String("-")));
+  pisz(&FreeSans9pt7b, 4, 124, "Wynik: " + liczbaLubBrak(wynik, "") + "  Sprawdzony: " + tekstSprawdzenia());
 }
 
-static void odswiez(bool pelne) {
-  if (pelne) {
-    ekran.setFullWindow();
-  } else {
-    ekran.setPartialWindow(0, 0, ekran.width(), ekran.height());
-  }
+static void odswiez() {
+  ekran.setFullWindow();
+  narysowany = aktualnyStan();
   ekran.firstPage();
   do {
     rysujKarte();
   } while (ekran.nextPage());
   ekran.powerOff();
-  narysowany = aktualnyStan();
   ostatnieRysowanie = millis();
 }
 
 void ekranStart() {
   ekran.init(115200, true, 2, false);
   ekran.setRotation(1);
-  odswiez(true);
+  odswiez();
 }
 
 void ekranObsluga() {
   unsigned long odOstatniego = millis() - ostatnieRysowanie;
-  if (odOstatniego >= ODSWIEZANIE_MS) {
-    odswiez(true);
-  } else if (odOstatniego >= MIN_ODSTEP_MS && !(aktualnyStan() == narysowany)) {
-    odswiez(false);
+  if (odOstatniego >= ODSWIEZANIE_MS || (odOstatniego >= MIN_ODSTEP_MS && !(aktualnyStan() == narysowany))) {
+    odswiez();
   }
 }
