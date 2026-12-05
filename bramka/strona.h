@@ -19,3 +19,9 @@ bool stronaJestKomenda();
 
 // zwraca najstarsza komende (np. "TRI;P3;KOLOR;R") i usuwa ja z kolejki; "" gdy pusto
 String stronaPobierzKomende();
+
+// Stan pacjentow dla OLED-a (i buzzera):
+int stronaLiczbaPacjentow();
+String stronaAlarmy();          // np. "P4 P7" - alarm pogorszenia (bez czarnych i bez zgubionych)
+String stronaPoprawCzujnik();   // np. "P5" - zsuniety klips
+String stronaBrakSygnalu();     // np. "P2" - cisza ponad 60 s

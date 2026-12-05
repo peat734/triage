@@ -10,6 +10,7 @@ static const char* HASLO_WIFI = "triage2026";   // min. 8 znakow, zmien przed de
 static constexpr int MAKS_PACJENTOW = 10;
 static constexpr int MAKS_KOMEND = 8;
 static constexpr int MAKS_DLUGOSC_TEKSTU = 30;
+static constexpr unsigned long CISZA_MS = 60000;  // po tylu ms bez wiadomosci: "brak sygnalu"
 static constexpr int POLA_POMIARU = 10;          // TRI;id;nr;tetno;spo2;temp;wynik;alarm;bateria;sprawdzil
 
 // ---------- Kopia danych pacjentow (oryginal jest w zawieszce) ----------
@@ -322,6 +323,36 @@ String stronaPobierzKomende() {
   dlugoscKolejki--;
   return komenda;
 }
+
+// ---------- Stan pacjentow dla OLED-a ----------
+
+static bool brakSygnalu(const Pacjent& p) {
+  return millis() - p.ostatniaWiadomosc > CISZA_MS;
+}
+
+static bool maAlarm(const Pacjent& p) {
+  return p.kodAlarmu == 1 && p.kolor != 'K' && !brakSygnalu(p);
+}
+
+static bool maZlyCzujnik(const Pacjent& p) {
+  return p.kodAlarmu == 3 && p.kolor != 'K' && !brakSygnalu(p);
+}
+
+// zwraca numery pacjentow spelniajacych warunek, np. "P4 P7"
+static String listaPacjentow(bool (*warunek)(const Pacjent&)) {
+  String lista = "";
+  for (int i = 0; i < liczbaPacjentow; i++) {
+    if (!warunek(pacjenci[i])) continue;
+    if (lista.length() > 0) lista += " ";
+    lista += pacjenci[i].id;
+  }
+  return lista;
+}
+
+int stronaLiczbaPacjentow() { return liczbaPacjentow; }
+String stronaAlarmy() { return listaPacjentow(maAlarm); }
+String stronaPoprawCzujnik() { return listaPacjentow(maZlyCzujnik); }
+String stronaBrakSygnalu() { return listaPacjentow(brakSygnalu); }
 
 // ---------- Obsluga zapytan z tabletu ----------
 
