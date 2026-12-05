@@ -50,7 +50,7 @@ Wszystkie czujniki I²C wiszą na tych samych dwóch pinach (SDA, SCL). Adresy s
 
 Poniżej są propozycje. Zawsze sprawdź z faktycznym podłączeniem i popraw tutaj.
 
-- Moduł (ESP32-S3): I²C SDA = GPIO8, SCL = GPIO9 · E220 na UART1: RX = GPIO18, TX = GPIO17, M0 i M1 do GND, AUX = ? · WS2812 = ? · brzęczyk = ? · przyciski = ?
+- Moduł (ESP32-S3): I²C SDA = GPIO8, SCL = GPIO9 (sprawdzone z ADXL345) · E220 na UART1: RX = GPIO18, TX = GPIO17, M0 i M1 do GND, AUX = ? · WS2812 = ? · brzęczyk = ? · przyciski = ?
 - Bramka (ESP32): E220 na UART2: RX = GPIO16, TX = GPIO17, M0 i M1 do GND · RC522 (SPI): SS = GPIO5, RST = GPIO22, SCK = 18, MISO = 19, MOSI = 23
 
 ## LoRa E220 – najważniejsze
@@ -59,7 +59,7 @@ Poniżej są propozycje. Zawsze sprawdź z faktycznym podłączeniem i popraw tu
 - Tryb konfiguracji: M0 = HIGH, M1 = HIGH. Oba moduły muszą mieć ten sam kanał, adres i prędkość radia.
 - Częstotliwość: 850,125 MHz + numer kanału, więc ok. 868 MHz to kanał 18.
 - Domyślny UART modułu: 9600 baud.
-- Biblioteka (opcjonalnie): EByte LoRa E220 (Renzo Mischianti). W trybie przezroczystym wystarczy zwykły `Serial1`.
+- W trybie przezroczystym wystarczy zwykły `machine.UART` z MicroPythona, bez dodatkowej biblioteki.
 - ⚠️ **Nigdy nie nadawać bez przykręconej anteny**, bo można spalić moduł.
 - ⚠️ Limit czasu nadawania w paśmie 868 MHz: zwykła wysyłka **co 10–15 s**, alarm od razu. Nie wysyłać w pętli bez przerwy.
 
@@ -105,7 +105,7 @@ P1;Y;92;95;18;36.1;0;80
 
 ## Kolejność pracy
 
-1. LoRa: jeden ESP32 co 2 s wysyła „hello”, drugi wypisuje to w Serial Monitorze.
+1. LoRa: jeden ESP32 co 2 s wysyła „hello”, drugi wypisuje to w terminalu (`mpremote`).
 2. Czujniki po kolei, każdy osobno: MAX30102 → akcelerometr (oddech) → TMP117.
 3. Logika modułu: wyniki, alarmy, LED, brzęczyk, wysyłka w formacie wyżej.
 4. Bramka: odbiór i parsowanie wiadomości, pamięć pacjentów.
@@ -116,9 +116,13 @@ P1;Y;92;95;18;36.1;0;80
 ## Jak pracować z kodem (wskazówki dla Claude)
 
 - Zespół to studenci IoT: znają podstawy Arduino/ESP i Pythona, dopiero się uczą. Tłumacz prosto i krok po kroku.
-- Komentarze w kodzie i komunikaty po polsku.
-- Małe kroki, które da się od razu przetestować na sprzęcie. Każdą nową część najpierw w osobnym, prostym szkicu testowym.
-- Przy każdej zmianie podaj, co podłączyć do których pinów i jak sprawdzić, że działa (co ma się pojawić w Serial Monitorze).
+- Język: **MicroPython** na obu ESP32, programujemy **obiektowo** (jedna klasa = jedna odpowiedzialność).
+- **Bez komentarzy w kodzie.** Kod ma się tłumaczyć sam: nazwy klas, metod, zmiennych i komunikaty po polsku bez ogonków, numery rejestrów jako nazwane stałe. Wyjaśnienia dawaj w czacie.
+- Kod czytelny i wydajny. Struktura folderów i zasady: `README.md`. Wgrywanie na płytkę: `docs/wgrywanie.md` (`python wgraj.py modul|bramka PORT`).
+- Logika (liczenie pulsu/oddechu, alarmy, format wiadomości) bez `import machine`, żeby dało się ją testować na laptopie.
+- Zespół pracuje na Windowsie, Linuxie i macOS, więc skrypty pomocnicze piszemy w Pythonie, nie w bashu.
+- Małe kroki, które da się od razu przetestować na sprzęcie. Każdą nową część najpierw w osobnym skrypcie w `testy/sprzet/`.
+- Przy każdej zmianie podaj, co podłączyć do których pinów i jak sprawdzić, że działa (co ma się pojawić w terminalu po `mpremote connect PORT run ...`).
 - Nie dodawaj nowych części ani bibliotek spoza listy bez pytania.
 - Wolimy prosty, czytelny kod niż sprytny. Bez skomplikowanej architektury.
 - Gdy coś nie działa, najpierw podejrzewaj okablowanie, zasilanie, adresy I²C i prędkość UART.
@@ -127,7 +131,7 @@ P1;Y;92;95;18;36.1;0;80
 
 - [ ] LoRa: komunikacja moduł ↔ bramka
 - [ ] MAX30102: puls i SpO₂
-- [ ] Akcelerometr: oddech
+- [ ] Akcelerometr: oddech (sterownik ADXL345 działa na sprzęcie, liczenie oddechu do zrobienia)
 - [ ] TMP117: temperatura
 - [ ] Logika alarmów, LED, brzęczyk
 - [ ] Bramka: odbiór i pamięć pacjentów

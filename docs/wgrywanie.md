@@ -1,6 +1,6 @@
 # Wgrywanie kodu na ESP32: tutorial od zera
 
-Instrukcja dla macOS. Linux działa tak samo, różnice dla Windowsa są na końcu.
+Instrukcja dla macOS. Różnice dla Windowsa i Linuxa są na końcu.
 
 Kroki **1–3** robisz raz na komputer, kroki **4–6** raz na płytkę, a kroki **7–9** przy każdej zmianie kodu.
 
@@ -82,11 +82,11 @@ Po naciśnięciu Enter ma się pojawić `>>>`. Wpisz `print("hej")`, a płytka o
 ## 7. Wgraj nasz kod
 
 ```bash
-./wgraj.sh modul
+python wgraj.py modul $PORT
 ```
-albo `./wgraj.sh bramka`. Skrypt kopiuje na płytkę cały folder `modul/` (lub `bramka/`) oraz `wspolne/`, a na końcu wypisuje, co jest na płytce.
+albo `python wgraj.py bramka $PORT`. Skrypt kopiuje na płytkę cały folder `modul/` (lub `bramka/`) oraz `wspolne/`, a na końcu wypisuje, co jest na płytce. Działa na macOS, Linuxie i Windowsie.
 
-Skrypt bierze port ze zmiennej `PORT`. Jeśli wypisze `Uzycie: ...`, ustaw `PORT` (krok 5).
+Jeśli skrypt wypisze `Uzycie: ...`, to zmienna `PORT` jest pusta (sprawdź `echo $PORT`, krok 5) albo w nazwie folderu jest literówka.
 
 ## 8. Uruchom skrypt testowy
 
@@ -118,21 +118,38 @@ Potem naciśnij **RST** na płytce, a w terminalu pojawią się komunikaty z `ma
 | `could not open port` / `port is busy` | zamknij inny terminal, w którym działa `mpremote` |
 | `ImportError: no module named 'config'` | kod nie jest wgrany, wykonaj krok 7 |
 | `Adresy I2C: []` | okablowanie: 3V3, GND, zamienione SDA i SCL |
-| `mpremote: cp: missing destination path` | podaj pełną ścieżkę na płytce, np. `cp plik.py :plik.py` (skrypt `wgraj.sh` robi to sam) |
+| `mpremote: cp: missing destination path` | podaj pełną ścieżkę na płytce, np. `cp plik.py :plik.py` (`wgraj.py` robi to sam) |
 
 ## Windows
 
-- Aktywacja środowiska: `.venv\Scripts\activate`
-- Port to `COM3`, `COM4`..., znajdziesz go w Menedżerze urządzeń → Porty (COM i LPT).
-- Zamiast `PORT=...` wpisuj port bezpośrednio, np. `mpremote connect COM3 run ...`.
-- `wgraj.sh` nie działa w zwykłym terminalu Windowsa, uruchom go w Git Bash (`PORT=COM3 ./wgraj.sh modul`).
+Kroki są te same, różnią się tylko polecenia:
+
+| Krok | macOS / Linux | Windows |
+| --- | --- | --- |
+| tworzenie środowiska | `python3 -m venv .venv` | `python -m venv .venv` |
+| aktywacja | `source .venv/bin/activate` | `.venv\Scripts\activate` |
+| port | `/dev/cu.usbmodem...` | `COM3`, `COM4`... (Menedżer urządzeń → Porty (COM i LPT)) |
+| zmienna z portem | `PORT=/dev/cu...` i potem `$PORT` | nie używaj zmiennej, wpisuj port wprost, np. `COM3` |
+
+Przykład:
+```
+python wgraj.py modul COM3
+mpremote connect COM3 run testy/sprzet/adxl345_test.py
+```
+- Jeśli PowerShell blokuje aktywację (`running scripts is disabled`), po kroku 3 wybierz `.venv` w VS Code (**Python: Select Interpreter**) i otwórz nowy terminal. VS Code sam aktywuje środowisko.
+- Jeśli w Menedżerze urządzeń płytka jest z żółtym wykrzyknikiem, doinstaluj sterownik chipu USB z jej opisu (CH340, CH343 albo CP210x).
+
+## Linux
+
+- Port to `/dev/ttyUSB0` albo `/dev/ttyACM0` (sprawdź: `ls /dev/ttyUSB* /dev/ttyACM*`).
+- `Permission denied` przy porcie: `sudo usermod -aG dialout $USER`, potem wyloguj się i zaloguj ponownie.
 
 ## Ściąga
 
 ```bash
 source .venv/bin/activate
 PORT=/dev/cu.usbmodemXXXX
-./wgraj.sh modul
+python wgraj.py modul $PORT
 mpremote connect $PORT run testy/sprzet/<test>.py
 mpremote connect $PORT
 ```

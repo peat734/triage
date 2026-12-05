@@ -18,7 +18,7 @@ bramka/           ESP32 przy lekarzu
 testy/            testy logiki uruchamiane na laptopie (zwykły Python)
   sprzet/         krótkie skrypty sprawdzające jedną część na płytce (LoRa hello, skan I²C...)
 docs/             instrukcje dla zespołu
-wgraj.sh          wgrywa modul/ lub bramka/ razem z wspolne/ na płytkę
+wgraj.py          wgrywa modul/ lub bramka/ razem z wspolne/ na płytkę
 ```
 
 Jak wgrać kod na płytkę: [docs/wgrywanie.md](docs/wgrywanie.md)
