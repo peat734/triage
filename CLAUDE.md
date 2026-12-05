@@ -27,7 +27,7 @@ Zadanie hackathonu: „Autonomiczny Węzeł Przetrwania”, czyli działanie off
 | --- | --- | --- |
 | **O1** | MAX30102, TMP117, wynik ryzyka, alarm; **scala zawieszkę** | `zawieszka/czujniki.h/.cpp`, `zawieszka/zawieszka.ino` |
 | **O2** | LoRa po obu stronach, potwierdzenia, komendy; **scala bramkę** | `zawieszka/lora.h/.cpp`, `bramka/lora.h/.cpp`, `bramka/bramka.ino` |
-| **O3** | Wi-Fi „TRIAGE”, serwer, strona dla tabletu, OLED bramki | `bramka/strona.h/.cpp`, `bramka/oled.h/.cpp` |
+| **O3** | Wi-Fi „TRIAGE”, serwer, strona dla tabletu, OLED i buzzer bramki | `bramka/strona.h/.cpp`, `bramka/oled.h/.cpp`, `bramka/buzzer.h/.cpp` |
 | **O4** | e-papier, RC522 i breloki, LED i buzzer | `zawieszka/ekran.h/.cpp`, `zawieszka/nfc.h/.cpp`, `zawieszka/ledbuzzer.h/.cpp` |
 
 - Każdy pisze **w swojej parze plików `.h` + `.cpp`**. Nie zmieniamy cudzych plików bez uzgodnienia.
@@ -242,7 +242,7 @@ Bramka → zawieszka:  TRI;P3;ACK;57
 ## Do decyzji zespołu
 
 - Symulacja pogorszenia na scenie (SpO₂ spada w ok. 20 s); jury mówimy, że to symulacja.
-- Bramka: OLED jest (liczba pacjentów, alarmy); buzzer bramki (GPIO4) do przypisania.
+- Bramka: OLED (liczba pacjentów, alarmy) i aktywny buzzer na GPIO4 (alarm: podwójny pisk co 1,6 s; popraw czujnik: krótki pisk co 5 s) robi O3.
 - Obudowa (druk 3D): wymiary, kto projektuje.
 - Lista breloków: ile i jakie ID (L1, L2…).
 - **Akcelerometr: nie w podstawowym planie.** Tylko jeśli po 2:00 zostanie czas.
