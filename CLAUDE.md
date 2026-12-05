@@ -242,7 +242,7 @@ Bramka → zawieszka:  TRI;P3;ACK;57
 ## Do decyzji zespołu
 
 - Symulacja pogorszenia na scenie (SpO₂ spada w ok. 20 s); jury mówimy, że to symulacja.
-- Bramka: OLED (liczba pacjentów, alarmy) i aktywny buzzer na GPIO4 (alarm: podwójny pisk co 1,6 s; popraw czujnik: krótki pisk co 5 s) robi O3.
+- Bramka: OLED (liczba pacjentów, alarmy, przeglądanie pacjentów przyciskami ▲ GPIO15, ▼ GPIO16, start GPIO21, do GND) i aktywny buzzer na GPIO4 (alarm: podwójny pisk co 1,6 s; popraw czujnik: krótki pisk co 5 s) robi O3.
 - Obudowa (druk 3D): wymiary, kto projektuje.
 - Lista breloków: ile i jakie ID (L1, L2…).
 - **Akcelerometr: nie w podstawowym planie.** Tylko jeśli po 2:00 zostanie czas.
