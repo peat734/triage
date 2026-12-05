@@ -1,0 +1,47 @@
+Komendy testowe bramki - wklejaj po jednej linii w Serial Monitor (115200, koniec linii: LF / Newline).
+Bramka traktuje kazda linie z Serial Monitora tak, jakby przyszla przez LoRa.
+Format: TRI;id;nr;tetno;spo2;temp;wynik;alarm;bateria;sprawdzil   (alarm: 0 brak, 1 pogorszenie, 3 popraw czujnik, "-" = brak wartosci)
+
+=== 1. Kilku pacjentow bez alarmow (OLED: "Pacjenci 4", "Brak alarmow", buzzer cicho) ===
+TRI;P1;1;72;98;36.6;0;0;95;L1
+TRI;P2;1;95;94;37.2;2;0;80;-
+TRI;P3;1;105;93;38.3;4;0;65;L2
+TRI;P4;1;60;97;36.4;0;0;40;-
+
+=== 2. Alarm pogorszenia (OLED: migajacy pasek ALARM, buzzer: podwojny pisk co 1,6 s, tablet: czerwony) ===
+TRI;P3;2;135;89;39.5;8;1;64;L2
+
+=== 3. Drugi alarm (OLED: "ALARM 2: P3 P5") ===
+TRI;P5;1;140;88;39.8;9;1;70;-
+
+=== 4. Popraw czujnik (OLED: "Czujnik 1: P2", buzzer: krotki pisk co 5 s, gdy nie ma alarmow) ===
+TRI;P2;2;-;-;37.2;-;3;79;-
+
+=== 5. Odwolanie alarmow (buzzer cichnie, OLED: "Brak alarmow") ===
+TRI;P3;3;98;95;37.5;2;0;63;L2
+TRI;P5;2;92;96;37.0;1;0;69;L1
+TRI;P2;3;80;97;37.1;0;0;78;-
+
+=== 6. Wielu pacjentow naraz - test przewijania przyciskami i "+N" na OLED-zie ===
+TRI;P6;1;130;90;39.2;7;1;85;-
+TRI;P7;1;125;91;39.0;6;1;90;-
+TRI;P8;1;128;90;38.9;7;1;55;-
+TRI;P9;1;133;89;39.4;8;1;60;-
+TRI;P10;1;77;98;36.8;0;0;99;L1
+TRI;P11;1;-;-;-;-;3;50;-
+TRI;P12;1;88;96;36.9;1;0;35;-
+
+=== 7. Brak sygnalu ===
+Nic nie wysylaj przez 60 s -> pacjenci przechodza do "Brak sygn" na OLED-zie i "brak sygnalu" na tablecie.
+Wyslij dowolna linie danego pacjenta ponownie -> wraca.
+
+=== 8. Kto sprawdzil (OLED na ekranie pacjenta: "L1 0s", potem rosnie; tablet: "ostatnio sprawdzony") ===
+TRI;P4;2;61;97;36.4;0;0;40;L1
+
+=== 9. Potwierdzenia z zawieszki (po kliknieciu koloru / danych na tablecie znika "czeka") ===
+TRI;P3;OK;KOLOR
+TRI;P3;OK;DANE
+
+=== 10. Linie, ktore maja byc POMINIETE (Serial: "pomijam ...", nic sie nie zmienia) ===
+HELLO;P1;1;72;98;36.6;0;0;95;L1
+TRI;P1;1;72;98

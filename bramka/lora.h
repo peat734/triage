@@ -5,6 +5,7 @@
 #pragma once
 #include <Arduino.h>
 
+<<<<<<< HEAD
 // ---------------- RADIO: odkomentuj JEDNO (to samo co w zawieszce!) ----------------
 #define RADIO_RA02        // Ai-Thinker Ra-02, SX1278, 433 MHz, SPI (testy)
 //#define RADIO_E220      // Ebyte E220-900T22D, 868 MHz, UART (docelowo)
@@ -92,3 +93,14 @@ bool czeka(const String& id, const String& komenda);   // komenda jeszcze bez po
 const char* nazwaKoloru(char kolor);
 
 }  // namespace lekarz
+=======
+#include <Arduino.h>
+
+// LoRa bramki, zgodna z testy/test_zawieszka_lora_v2:
+//  odbiera pomiary "TRI;P1;nr;..." i przekazuje je stronie,
+//  potwierdza je "TRI;P1;ACK;nr",
+//  wysyla komendy z tabletu (KOLOR, DANE, ZNAJDZ) i powtarza je, az zawieszka odpowie "TRI;P1;OK;..."
+
+void loraStart();
+void loraObsluga();
+>>>>>>> bramka
