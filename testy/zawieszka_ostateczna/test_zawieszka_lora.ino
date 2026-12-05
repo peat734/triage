@@ -1,7 +1,10 @@
 #include <SPI.h>
 
 #include "czujniki.h"
+#include "ekran.h"
+#include "ledbuzzer.h"
 #include "lora.h"
+#include "nfc.h"
 #include "wspolne.h"
 
 int tetno = -1;
@@ -27,13 +30,19 @@ void setup() {
   unsigned long start = millis();
   while (!Serial && millis() - start < CZAS_NA_OTWARCIE_MONITORA_MS) {
   }
-  Serial.println("=== TEST ZAWIESZKI: czujniki + LoRa ===");
+  Serial.println("=== TEST ZAWIESZKI: czujniki + LoRa + e-papier + NFC + LED + buzzer ===");
   SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI);
   czujnikiStart();
   loraStart();
+  nfcStart();
+  ledBuzzerStart();
+  ekranStart();
 }
 
 void loop() {
   czujnikiOdczyt();
+  nfcSprawdz();
   loraObsluga();
+  ledBuzzerObsluga();
+  ekranObsluga();
 }

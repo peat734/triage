@@ -3,6 +3,7 @@
 #include <LoRa.h>
 #include <SPI.h>
 
+#include "ekran.h"
 #include "wspolne.h"
 
 static constexpr long CZESTOTLIWOSC_HZ = 434E6;
@@ -12,12 +13,12 @@ static constexpr int CODING_RATE = 5;
 static constexpr int SYNC_WORD = 0x3A;
 static constexpr int MOC_DBM = 10;
 
-static constexpr unsigned long OKRES_WYSYLKI_MS = 50000;
+static constexpr unsigned long OKRES_WYSYLKI_MS = 15000;
 static constexpr unsigned long MAKS_PRZESUNIECIE_WYSYLKI_MS = 15000;
 static constexpr unsigned long PIERWSZA_WYSYLKA_MIN_MS = 2000;
 static constexpr unsigned long PIERWSZA_WYSYLKA_MAKS_MS = 5000;
 static constexpr unsigned long OKRES_POWTORKI_MS = 3000;
-static constexpr int MAKS_POWTOREK = 5;
+static constexpr int MAKS_POWTOREK = 10;
 static constexpr unsigned long MIN_ODSTEP_NADAWANIA_MS = 300;
 static constexpr unsigned long MIN_OPOZNIENIE_ODPOWIEDZI_MS = 50;
 static constexpr unsigned long MAKS_OPOZNIENIE_ODPOWIEDZI_MS = 300;
@@ -26,10 +27,6 @@ static constexpr int MAKS_POL = 8;
 static constexpr int MAKS_ODPOWIEDZI = 4;
 static constexpr int MAKS_DLUGOSC_WIADOMOSCI = 200;
 
-static constexpr int MNOZNIK_DZIELNIKA = 2;
-static constexpr int BATERIA_PUSTA_MV = 3300;
-static constexpr int BATERIA_PELNA_MV = 4200;
-static constexpr int BATERIA_BRAK_MV = 2500;
 
 static const char* PREFIKS = "TRI";
 
@@ -59,13 +56,6 @@ static String liczbaLubBrak(int wartosc) {
 
 static String temperaturaLubBrak() {
   return isnan(temperatura) ? String("-") : String(temperatura, 1);
-}
-
-static String bateriaProcent() {
-  int mv = analogReadMilliVolts(PIN_BATERIA) * MNOZNIK_DZIELNIKA;
-  if (mv < BATERIA_BRAK_MV) return "-";
-  long procent = (long)(mv - BATERIA_PUSTA_MV) * 100 / (BATERIA_PELNA_MV - BATERIA_PUSTA_MV);
-  return String(constrain(procent, 0L, 100L));
 }
 
 static bool radioWolne() {
@@ -110,7 +100,7 @@ static bool wyslijPomiar(bool pilne) {
   s += ';';
   s += kodAlarmu;
   s += ';';
-  s += bateriaProcent();
+  s += liczbaLubBrak(bateriaProcent());
   s += ';';
   s += sprawdzil.length() ? sprawdzil : String("-");
 
