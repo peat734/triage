@@ -219,6 +219,22 @@ Bramka → zawieszka:  TRI;P3;ACK;57
 └──────────────────────────────────────────────┘
 ```
 
+## LED i buzzer (`ledbuzzer.cpp`, O4)
+
+Wygrywa pierwszy pasujący wiersz (priorytet z ustaleń: szukanie > alarm > popraw czujnik > kolor).
+
+| Stan | Kiedy | LED | Buzzer |
+| --- | --- | --- | --- |
+| Szukanie | `szukanie == true` (komenda `ZNAJDZ`), do przyłożenia breloka | stroboskop: pół listwy czerwone, pół niebieskie, zamiana co 100 ms | pisk co 100 ms bez przerwy |
+| Czarny | `kolor == 'K'` (zawsze cisza, nawet przy alarmie) | stały ciemny fiolet | cisza |
+| Alarm | `kodAlarmu == 1` i brak wyciszenia brelokiem | mocne czerwone błyski | 3 szybkie piski co 1 s |
+| Popraw czujnik | `kodAlarmu == 3` (klips) albo `stanTemp == 2` (temperatura) | niebieskie miganie co 0,5 s | krótki pisk co 3 s (brelok go wycisza) |
+| Kolor segregacji | w pozostałych przypadkach, też przy wyciszonym alarmie | stały przygaszony: zielony / żółty / czerwony; `'-'` = zgaszone | cisza |
+
+- Z ustaleń i opisu: priorytet, przy czarnym brak alarmu, wyciszenie brelokiem na 5 min, szukanie do przyłożenia breloka, łagodniejszy sygnał przy „popraw czujnik”.
+- Decyzja O4: konkretne wzory, kolory i czasy, fiolet dla czarnego, reakcja na `stanTemp == 2`, wyciszony alarm pokazuje zwykły kolor.
+- Buzzer: moduł aktywny SENV0005, włącza się stanem **LOW**, VCC z **3V3**. LED WS2812: DIN → GPIO4, zasilanie 5V.
+
 ## Bramka i tablet
 
 - Bramka tworzy Wi-Fi **„TRIAGE”** (Access Point). Tablet otwiera `http://192.168.4.1`.
