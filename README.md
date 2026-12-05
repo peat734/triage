@@ -19,6 +19,7 @@ bramka/
   lora.h/.cpp           odbiór, potwierdzenia, komendy                    (O2)
   strona.h/.cpp         Wi-Fi TRIAGE, serwer, strona dla tabletu          (O3)
   oled.h/.cpp           OLED 1,3" SH1106: liczba pacjentow i alarmy        (O3)
+  buzzer.h/.cpp         aktywny buzzer bramki (GPIO4) przy alarmach        (O3)
 testy/
   test_<nazwa>/         samodzielny szkic do sprawdzenia jednej części sprzętu
 ```
