@@ -1,43 +1,38 @@
 # BHL12 - triage
 Projekt drużyny Michałki.
 
-## Struktura repo
+## Struktura repo (Arduino IDE)
+
+Jeden folder = jeden program. Otwierasz plik `.ino`, a Arduino IDE pokazuje pozostałe pliki z folderu jako zakładki.
 
 ```
-platformio.ini        konfiguracja: płytka, biblioteki, środowiska (env) do wgrywania
-src/
-  zawieszka/          ZAWIESZKA na pacjencie (ESP32-S3), env: zawieszka
-    main.cpp          setup() + loop() zawieszki
-    Config.h          piny, progi, lista breloków lekarzy
-    czujniki/         jedna klasa = jeden czujnik (MAX30102, TMP117, ADXL345)
-    ...               wynik ryzyka, alarmy, LED/buzzer, NFC (CzytnikBrelokow), e-papier: osobne klasy
-  bramka/             BRAMKA przy lekarzu (ESP32-S3), env: bramka
-    main.cpp          setup() + loop() bramki
-    ...               pamięć pacjentów, komendy do zawieszek, serwer HTTP, buzzer: osobne klasy
-  wspolne/            kod dla OBU płytek: LoRa (UART E220), formaty wiadomości
-  testy/              jeden plik = jeden test sprzętu, każdy ma swój env test_<nazwa>
-data/                 pliki strony dla tabletu (HTML/CSS/JS), wgrywane do pamięci bramki (LittleFS)
-docs/                 instrukcje dla zespołu
+zawieszka/
+  zawieszka.ino         setup() i loop(), definicje wspólnych zmiennych   (O1 scala)
+  wspolne.h             wspólne zmienne (extern) i wszystkie piny
+  czujniki.h/.cpp       MAX30102, TMP117, wynik ryzyka, alarm            (O1)
+  lora.h/.cpp           wysyłanie i odbieranie przez Ra-02 (SX1278)       (O2)
+  ekran.h/.cpp          e-papier                                          (O4)
+  nfc.h/.cpp            czytnik RC522 i breloki                           (O4)
+  ledbuzzer.h/.cpp      diody i dźwięk                                    (O4)
+bramka/
+  bramka.ino            setup() i loop()                                  (O2 scala)
+  lora.h/.cpp           odbiór, potwierdzenia, komendy                    (O2)
+  strona.h/.cpp         Wi-Fi TRIAGE, serwer, strona dla tabletu          (O3)
+testy/
+  test_<nazwa>/         samodzielny szkic do sprawdzenia jednej części sprzętu
 ```
 
-Jak wgrać kod na płytkę: [docs/wgrywanie.md](docs/wgrywanie.md)
+## Ustawienia Arduino IDE
+
+- Pakiet płytek **esp32** (Espressif), płytka **ESP32S3 Dev Module**.
+- **Tools → USB CDC On Boot: Enabled**, wtedy Serial Monitor działa przez gniazdo **USB** płytki.
+- Biblioteki (Library Manager): SparkFun MAX3010x Pulse and Proximity Sensor Library, SparkFun TMP117, GxEPD2, MFRC522 (miguelbalboa), Adafruit NeoPixel, LoRa (Sandeep Mistry).
 
 ## Zasady
 
-- C++ (Arduino) w PlatformIO, programujemy obiektowo: jedna klasa = jedna odpowiedzialność, para plików `Nazwa.h` + `Nazwa.cpp`.
-- Bez komentarzy w kodzie. Nazwy po polsku bez ogonków, numery rejestrów jako nazwane stałe.
-- Piny, progi i stałe tylko w `Config.h`, nie rozrzucone po kodzie.
-- Kod używany przez obie płytki trafia do `src/wspolne/`, nigdy nie kopiujemy go do `zawieszka/` ani `bramka/`.
-- Biblioteki z zewnątrz dopisujemy w `platformio.ini` (`lib_deps`), nie kopiujemy ich do repo.
-- Nowa część sprzętu: najpierw test w `src/testy/` i nowy env w `platformio.ini`, dopiero potem użycie w `main.cpp`.
-
-## Gdzie co dodać
-
-| Chcę... | Gdzie |
-| --- | --- |
-| dodać / zmienić czujnik | `src/zawieszka/czujniki/` |
-| zmienić próg alarmu, pin | `src/zawieszka/Config.h` / `src/bramka/Config.h` |
-| zmienić format wiadomości radiowej | `src/wspolne/` (zmiana działa po obu stronach) |
-| zmienić wygląd strony na tablet | `data/` |
-| przetestować kawałek sprzętu | `src/testy/<nazwa>.cpp` + `[env:test_<nazwa>]` w `platformio.ini` |
-| dodać bibliotekę | `lib_deps` w `platformio.ini` (po uzgodnieniu z zespołem) |
+- Każdy pisze w swojej parze plików `.h` + `.cpp`. Wspólne dane tylko przez zmienne z `wspolne.h`.
+- Piny tylko w `wspolne.h`.
+- Żadnego `delay()` w zawieszce i bramce, tylko `millis()`. Każda funkcja w `loop()` robi swoje szybko i wraca.
+- Używamy `.cpp`, nie `.c`.
+- Bez komentarzy w kodzie, nazwy po polsku bez ogonków.
+- Nowa biblioteka: mówimy reszcie zespołu, żeby wszyscy ją zainstalowali.

@@ -1,6 +1,7 @@
 # Triage – projekt na BEST Hacking League 2026 (kategoria Hardware)
 
-Źródło wymagań: `Triage_opis_projektu.pdf` (zaakceptowany opis projektu, poza repo). Przy sprzeczności PDF wygrywa.
+Źródła wymagań (poza repo): `Triage_ustalenia_techniczne.pdf` (kto co robi, dane, piny, format) i `Triage_opis_projektu.pdf` (funkcje, zasady medyczne).
+Przy sprzeczności **wygrywają ustalenia techniczne**, potem opis projektu.
 
 ## O projekcie
 
@@ -16,100 +17,166 @@ Zadanie hackathonu: „Autonomiczny Węzeł Przetrwania”, czyli działanie off
 
 - Kolor segregacji (metoda START) **nadaje lekarz na tablecie**. Zawieszka go tylko pokazuje (LED-y + napis na e-papierze).
 - Urządzenie **tylko mierzy i ostrzega**, nie podejmuje decyzji i samo nie zmienia koloru.
-- Kolory: zielony, żółty, czerwony, czarny. **Przy kolorze czarnym zawieszka przestaje alarmować.**
+- Kolory: zielony, żółty, czerwony, czarny. **Przy kolorze czarnym alarm zawsze 0.**
 - Mówimy „wynik **oparty na** NEWS2”, bo nie mierzymy oddechu, ciśnienia ani świadomości.
 - To prototyp, nie certyfikowany sprzęt medyczny. Progi są ustawione na potrzeby demo.
+
+## Zespół i podział
+
+| Osoba | Odpowiada za | Pliki |
+| --- | --- | --- |
+| **O1** | MAX30102, TMP117, wynik ryzyka, alarm; **scala zawieszkę** | `zawieszka/czujniki.h/.cpp`, `zawieszka/zawieszka.ino` |
+| **O2** | LoRa po obu stronach, potwierdzenia, komendy; **scala bramkę** | `zawieszka/lora.h/.cpp`, `bramka/lora.h/.cpp`, `bramka/bramka.ino` |
+| **O3** | Wi-Fi „TRIAGE”, serwer, strona dla tabletu | `bramka/strona.h/.cpp` |
+| **O4** | e-papier, RC522 i breloki, LED i buzzer | `zawieszka/ekran.h/.cpp`, `zawieszka/nfc.h/.cpp`, `zawieszka/ledbuzzer.h/.cpp` |
+
+- Każdy pisze **w swojej parze plików `.h` + `.cpp`**. Nie zmieniamy cudzych plików bez uzgodnienia.
+- Dane z czujników: **O2** składa z nich wiadomość LoRa, **O4** pokazuje je na e-papierze. Obaj czytają wspólne zmienne z `wspolne.h`.
+- LED i buzzer steruje **O4**, O1 tylko ustawia alarm. Priorytet sygnału: **szukanie > alarm > popraw czujnik > kolor**.
+- O1 dostaje z zewnątrz tylko kolor (przy czarnym alarm 0) i wyciszenie od breloka.
 
 ## Architektura
 
 ```
 [Brelok NFC lekarza] → [RC522]
                           ↓
-[MAX30102 palec] → [ZAWIESZKA ESP32-S3] ⇄ LoRa E220 868 MHz ⇄ [BRAMKA ESP32-S3] → Wi-Fi „TRIAGE” → [Tablet lekarza]
+[MAX30102 palec] → [ZAWIESZKA ESP32-S3] ⇄ LoRa Ra-02 433 MHz ⇄ [BRAMKA ESP32-S3] → Wi-Fi „TRIAGE” → [Tablet lekarza]
 [TMP117 pacha]   →   e-papier, LED, buzzer                         buzzer
 ```
 
-- **Zawieszka** (folder `src/zawieszka/`): mierzy, liczy wynik ryzyka, decyduje o alarmie, pokazuje kartę pacjenta na e-papierze,
+- **Zawieszka** (`zawieszka/`): mierzy, liczy wynik ryzyka, decyduje o alarmie, pokazuje kartę pacjenta na e-papierze,
   steruje LED-ami i buzzerem, czyta breloki NFC, wysyła pomiary i wykonuje komendy z bramki.
   Ma **„oryginał”** danych swojego pacjenta (pomiary, kolor, imię, kto sprawdzał).
-- **Bramka** (folder `src/bramka/`): stoi centralnie. Odbiera pomiary, trzyma **kopię** ostatnich danych wszystkich pacjentów,
+- **Bramka** (`bramka/`): stoi centralnie. Odbiera pomiary, trzyma **kopię** ostatnich danych wszystkich pacjentów,
   wysyła komendy do zawieszek, tworzy Wi-Fi i serwuje stronę dla tabletu, ma buzzer alarmowy.
   Gdy bramka padnie, nic nie ginie: zawieszki po jej powrocie znowu wysyłają dane.
 - **Tablet:** tylko przeglądarka podłączona do Wi-Fi bramki. Internet nie jest potrzebny.
+- 3 moduły LoRa = **2 zawieszki + bramka**.
 
-## Sprzęt
+## Środowisko: Arduino IDE
 
-| Część | Gdzie | Interfejs | Uwagi |
+- **Arduino IDE (C++)**, pakiet płytek **„esp32” od Espressif**, płytka **ESP32S3 Dev Module**.
+- Ustawienie **Tools → USB CDC On Boot: Enabled**, żeby działał Serial Monitor (przez gniazdo **USB** płytki).
+- **Jeden folder = jeden program.** Nazwa folderu = nazwa pliku `.ino`. Pliki `.h`/`.cpp` z tego samego folderu kompilują się razem.
+- Używamy **`.cpp`, nie `.c`** (w `.c` nie działają biblioteki Arduino).
+- Szkic nie może dołączać plików z innego folderu, bo Arduino IDE kopiuje szkic do folderu tymczasowego. Testy w `testy/` są więc samodzielne.
+- Wszyscy instalują **te same biblioteki** i ten sam pakiet płytek esp32. Kto dodaje nową bibliotekę, mówi o tym reszcie.
+
+### Biblioteki (Library Manager)
+
+| Kto | Biblioteki |
+| --- | --- |
+| O1 | SparkFun MAX3010x Pulse and Proximity Sensor Library, SparkFun TMP117 |
+| O4 | GxEPD2, MFRC522 (miguelbalboa), Adafruit NeoPixel |
+| O2 | LoRa (Sandeep Mistry) |
+| O3 | nic, wbudowane `WiFi.h` i `WebServer.h` |
+
+## Wspólne zmienne zawieszki (`zawieszka/wspolne.h`)
+
+Definicje (z wartościami startowymi) są w `zawieszka.ino`, w `wspolne.h` tylko `extern` i wszystkie piny.
+
+| Zmienna | Typ | Zapisuje | Znaczenie |
 | --- | --- | --- | --- |
-| ESP32-S3 DevKit (WROOM-1) | zawieszka **i** bramka | – | mózg urządzenia |
-| E220-900T22D (LoRa 868 MHz) ×2 | zawieszka + bramka | UART | zasilany z linii 5 V |
-| GY-MAX30102 | zawieszka, klips na palec na kablu | I²C, 0x57 | tętno i SpO₂ |
-| TMP117 | zawieszka, pod pachą na kablu | I²C, 0x48 | temperatura ciała |
-| RC522 (13,56 MHz) | **zawieszka** | SPI | czyta breloki lekarzy |
-| Breloki NFC 13,56 MHz | lekarze, ratownicy | – | podpis „sprawdzony”, ID L1, L2… |
-| E-papier 2,9" 296×128 | zawieszka | SPI | karta pacjenta, raczej czarno-biały |
-| Listwa LED WS2812 + buzzer | zawieszka | 1 pin danych + GPIO | kolor, alarm, szukanie |
-| Buzzer | bramka | GPIO | alarm przy lekarzu |
-| 18650 3500 mAh, koszyk, TP4056, Step-Up 5 V | zawieszka | – | zasilanie i ładowanie |
-| ADXL345 (GY-291) | zawieszka (do decyzji) | I²C, 0x53 | sterownik działa; ewentualnie wykrywanie ruchu |
+| `tetno` | `int` | O1 | -1 = brak odczytu |
+| `spo2` | `int` | O1 | -1 = brak odczytu |
+| `temperatura` | `float` | O1 | `NAN` = brak odczytu (sprawdzać `isnan()`) |
+| `wynik` | `int` | O1 | wynik ryzyka, -1 = brak |
+| `kodAlarmu` | `int` | O1 | 0 brak, 1 pogorszenie, 3 popraw czujnik |
+| `stanTemp` | `int` | O1 | 0 pomiar…, 1 ok, 2 popraw czujnik temp. |
+| `nowyAlarm` | `bool` | O1 → O2 | O1 ustawia `true`, O2 po wysłaniu ustawia `false` |
+| `kolor` | `char` | O2 (z LoRa) | `'G'`, `'Y'`, `'R'`, `'K'`; `'-'` = jeszcze nie nadany |
+| `wyciszenieDo` | `unsigned long` | O4 (brelok) | `millis()` końca wyciszenia |
+| `wynikPrzyWyciszeniu` | `int` | O4 (brelok) | wynik w chwili przyłożenia breloka |
+| `szukanie` | `bool` | O2 (`ZNAJDZ`), O4 (brelok kasuje) | komenda „znajdź” |
+| `sprawdzil` | `String` | O4 (brelok) | np. `"L1"` |
+| `imie`, `miejsce` | `String` | O2 (z LoRa) | dane od lekarza |
 
-Czujniki I²C wiszą na wspólnych SDA/SCL, adresy się nie powtarzają. RC522 i e-papier mogą dzielić SPI (SCK, MOSI, MISO), każdy z osobnym CS.
+⚠️ **`kodAlarmu`, a nie `alarm`** (jak w PDF): na ESP32 nazwa `alarm` zderza się z systemową funkcją `alarm()` z `unistd.h` i kod się nie kompiluje.
 
-### Piny (DO UZUPEŁNIENIA po okablowaniu)
+Brak odczytu: **-1** w kodzie (temperatura: **NAN**), **„-”** w wiadomości.
 
-Propozycje. Zawsze sprawdź z faktycznym podłączeniem i popraw tutaj oraz w `Config.h`.
+## Główna pętla zawieszki (`zawieszka.ino`)
 
-- Zawieszka: I²C SDA = GPIO8, SCL = GPIO9 (sprawdzone z ADXL345) · E220 UART1: RX = GPIO18, TX = GPIO17, M0 i M1 do GND ·
-  SPI (RC522 + e-papier): SCK = GPIO12, MOSI = GPIO11, MISO = GPIO13 · RC522: SS = GPIO10, RST = GPIO14 ·
-  e-papier: CS, DC, RST, BUSY = ? · WS2812 = ? · buzzer = ?
-- Bramka: E220 UART1: RX = GPIO18, TX = GPIO17, M0 i M1 do GND · buzzer = ?
-
-### Zasilanie zawieszki
-
-- Ogniwo → koszyk → TP4056 → Step-Up **5 V** → pin 5V ESP32-S3. E220 też z linii 5 V.
-- ⚠️ **Nigdy ogniwa bezpośrednio do pinu 3V3** (4,2 V może uszkodzić ESP32).
-- ⚠️ **Przetwornicę ustawić potencjometrem na 5 V przed podłączeniem ESP32.**
-- Jeśli TP4056 ma OUT+/OUT−, zasilanie bierzemy z nich (ochrona przed rozładowaniem).
-- Średni pobór ok. 60–80 mA, cel 30–40 h pracy. Oszczędzanie: e-papier rzadko, LED-y tylko przy alarmie i szukaniu.
-
-## LoRa E220 – najważniejsze
-
-- Tryb normalny (przezroczysty): **M0 = LOW, M1 = LOW**. Co ESP32 wyśle do UART jednego modułu, wychodzi z UART drugiego.
-- Tryb konfiguracji: M0 = HIGH, M1 = HIGH. Oba moduły muszą mieć ten sam kanał, adres i prędkość radia.
-- Częstotliwość: 850,125 MHz + numer kanału, więc ok. 868 MHz to kanał 18. Domyślny UART: 9600 baud.
-- W trybie przezroczystym wystarczy `HardwareSerial` (`Serial1.begin(9600, SERIAL_8N1, RX, TX)`), bez dodatkowej biblioteki.
-- ⚠️ **Nigdy nie nadawać bez przykręconej anteny**, bo można spalić moduł.
-- ⚠️ W paśmie 868 MHz wolno nadawać ok. **1% czasu**. Nie wysyłać w pętli bez przerwy.
-- Wszystkie zawieszki słyszą wszystko, każda reaguje tylko na swoje ID.
-
-## Komunikacja (jedna linia tekstu zakończona `\n`, pola rozdzielone `;`)
-
-### Zawieszka → bramka: pomiary
-
-```
-id;tetno;spo2;temp;wynik;alarm;bateria;sprawdzil
-P3;92;95;36.6;2;0;80;L1
+```cpp
+void loop() {
+  czujnikiOdczyt();
+  nfcSprawdz();
+  loraObsluga();
+  ledBuzzerObsluga();
+  ekranObsluga();
+}
 ```
 
-- `alarm`: `0` brak, `1` pogorszenie, `3` popraw czujnik (zsunięty klips)
-- `wynik`: suma punktów ryzyka, `sprawdzil`: ID ostatniego breloka (np. `L1`)
-- Brak odczytu: `-`
-- Zwykła wysyłka co **15–30 s + losowe przesunięcie 0–5 s** (żeby zawieszki nie nadawały naraz).
-- Alarm i przyłożenie breloka wysyłane **od razu**.
+- `czujnikiOdczyt()` (O1): co 1 s tętno, SpO₂, wynik, alarm; temperatura co 5 s.
+- `nfcSprawdz()` (O4): czy przyłożono brelok.
+- `loraObsluga()` (O2): wysyłka co 15–30 s z losowym przesunięciem, alarm od razu, odbiór komend.
+- `ledBuzzerObsluga()` (O4): diody i dźwięk według stanu.
+- `ekranObsluga()` (O4): e-papier przy zmianie albo co 3 min.
+- Każda funkcja robi swoje szybko i wraca. **Żadnego `delay()`, tylko `millis()`.**
+- W `setup()` każdy moduł ma swoją funkcję `...Start()`. `SPI.begin(SCK, MISO, MOSI)` jest raz w `setup()`, bo SPI dzielą LoRa, RC522 i e-papier. `Wire.begin(SDA, SCL)` jest w `czujnikiStart()`.
 
-### Bramka → zawieszka: komendy
+## Piny zawieszki (ESP32-S3) – propozycja z ustaleń, w kodzie w `wspolne.h`
+
+| Kto | Co | Piny |
+| --- | --- | --- |
+| O1 | I²C (MAX30102 0x57, TMP117 0x48) | SDA 8, SCL 9 |
+| O2 | Ra-02 SX1278 (SPI, **tylko 3,3 V!**) | NSS (CS) 5, RST 6, DIO0 7 |
+| O4 | SPI wspólne | SCK 12, MOSI 11, MISO 13 |
+| O4 | E-papier | CS 10, DC 14, RST 42, BUSY 41 |
+| O4 | RC522 | CS 15, RST 16 |
+| O4 | LED WS2812 | 4 |
+| O4 | Buzzer | 2 |
+| O4 | Napięcie baterii (dzielnik 100k/100k) | 1 |
+
+⚠️ Unikać: 0, 3, 45, 46 (piny startowe), 19 i 20 (USB), 35–37 (pamięć w wersji N8R8), 48 (często dioda RGB).
+
+## LoRa Ra-02 SX1278 (433 MHz, SPI)
+
+Ustawienia **identyczne we wszystkich modułach**:
+
+```cpp
+LoRa.setPins(5, 6, 7);
+LoRa.begin(434E6);
+LoRa.setSpreadingFactor(9);
+LoRa.setSignalBandwidth(125E3);
+LoRa.setCodingRate4(5);
+LoRa.setSyncWord(0x3A);
+LoRa.setTxPower(10);
+LoRa.enableCrc();
+```
+
+- 434,0 MHz to środek pasma 433,05–434,79 MHz. **Nie używać `433E6`**, bo wychodzi poza dozwolone pasmo.
+- Sync word `0x3A` (nie domyślne `0x12`), bo inne drużyny też używają SX1278.
+- Moc 10 dBm = limit 10 mW w paśmie 433 MHz.
+- ⚠️ **Antena zawsze podłączona przed nadawaniem.** ⚠️ **Zasilanie tylko z 3V3, nigdy z 5 V.**
+- Wszystkie zawieszki słyszą wszystko, każda reaguje tylko na swoje ID (`ID_ZAWIESZKI` w `wspolne.h`).
+
+## Format wiadomości
+
+Każda wiadomość zaczyna się od **`TRI;`**. Wiadomości bez tego prefiksu (inne drużyny) ignorujemy.
 
 ```
-P3;KOLOR;R
-P3;DANE;Jan Kowalski;przy wejściu B
-P3;ZNAJDZ
+Zawieszka → bramka:  TRI;id;nr;tetno;spo2;temp;wynik;alarm;bateria;sprawdzil
+                     TRI;P3;57;92;95;36.6;2;0;80;L1
+
+Bramka → zawieszka:  TRI;P3;ACK;57
+                     TRI;P3;KOLOR;R
+                     TRI;P3;DANE;Jan Kowalski;przy wejściu B
+                     TRI;P3;ZNAJDZ
 ```
 
-- Kolory: `G` zielony, `Y` żółty, `R` czerwony, `K` czarny.
-- Zawieszka odsyła potwierdzenie, np. `P3;OK;KOLOR`.
-- Bez potwierdzenia bramka powtarza komendę co kilka sekund. Tablet pokazuje zmianę **dopiero po potwierdzeniu**.
+- `nr`: numer wiadomości. Bramka potwierdza alarm przez `ACK` z tym numerem.
+- Kolory: `G` zielony, `Y` żółty, `R` czerwony, `K` czarny. Brak wartości: `-`.
+- `alarm`: `0` brak, `1` pogorszenie, `3` popraw czujnik.
 
-## Wynik ryzyka (oparty na NEWS2, progi demo)
+### Wysyłka i potwierdzenia
+
+- Zwykła wysyłka co **15–30 s z losowym przesunięciem**.
+- **Alarm od razu:** O1 ustawia `nowyAlarm = true`, O2 wysyła natychmiast i ustawia z powrotem `false`.
+- Bez potwierdzenia alarmu O2 powtarza go **co 3 s, maks. 10 razy**.
+- Przyłożenie breloka też wysyłamy od razu (z opisu projektu).
+
+## Wynik ryzyka (uproszczony NEWS2, progi demo)
 
 | Parametr | 3 pkt | 2 pkt | 1 pkt | 0 pkt | 1 pkt | 2 pkt | 3 pkt |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -117,25 +184,26 @@ P3;ZNAJDZ
 | Tętno (/min) | ≤40 | – | 41–50 | 51–90 | 91–110 | 111–130 | ≥131 |
 | Temperatura (°C) | ≤35,0 | – | 35,1–36,0 | 36,1–38,0 | 38,1–39,0 | ≥39,1 | – |
 
-- **Alarm (1):** suma ≥ 5 **albo** 3 punkty z jednego parametru.
-- **Trend:** spadek SpO₂ o 5 punktów w kilka minut też daje alarm 1.
+- **Alarm (1):** suma ≥ 5 **albo** 3 pkt z jednego parametru **albo** spadek SpO₂ o 5 pkt w kilka minut.
 - **Zsunięty klips** (MAX30102 nie widzi palca) → alarm 3 „popraw czujnik”: łagodniejszy sygnał, nie alarm medyczny.
-- Temperatura pod pachą ustala się 5–10 min: do tego czasu „POMIAR…” i **bez alarmu z temperatury**.
-- Puls przy ruchu bywa przekłamany: uśredniamy, a przy złym sygnale „popraw czujnik” zamiast alarmu.
-- Przy kolorze czarnym brak alarmów.
+- **Temperatura na starcie:** „pomiar…” (`stanTemp = 0`) i bez wpływu na wynik, dopóki przez 60 s zmienia się o więcej niż 0,1 °C (maks. 10 min).
+- **Temperatura < 30 °C** → „popraw czujnik temp.” (`stanTemp = 2`): czujnik wypadł spod pachy.
+- **Tryb demo:** `TRYB_DEMO 1` w `wspolne.h` → temperatura ustala się w ok. 30 s.
+- Przy kolorze czarnym alarm zawsze 0.
 
 ## Zawieszka: zachowanie
 
 - **Alarm:** piszczy i miga, wysyła alarm od razu.
 - **Znajdź (komenda `ZNAJDZ`):** głośno piszczy i błyska LED-ami, aż ktoś przyłoży brelok.
-- **Brelok NFC:** przyłożenie = „sprawdziłem tego pacjenta”. Zapisuje kto i kiedy, wyłącza szukanie,
-  **wycisza alarm na 5 minut**. Jeśli po 5 min stan dalej jest zły, alarm wraca.
-  Działają **tylko breloki z listy zapisanej w zawieszce** (UID → ID lekarza, np. L1). Przypadkowa karta niczego nie wyłączy.
+- **Brelok NFC** (`nfc.cpp`, gotowe): przyłożenie = „sprawdziłem tego pacjenta”. Ustawia `sprawdzil`,
+  `wyciszenieDo = millis() + 5 min`, `wynikPrzyWyciszeniu = wynik`, `szukanie = false`.
+  Działają **tylko breloki z listy `BRELOKI` w `nfc.cpp`** (UID → ID lekarza, np. L1). Nieznany brelok tylko wypisuje UID w Serial Monitorze.
   Na breloku nie zapisujemy danych, czytamy tylko jego UID.
+- **Pogorszenie przerywa wyciszenie:** wynik wzrósł o ≥ 2 pkt od przyłożenia breloka albo parametr nowo ma 3 pkt (O1).
 - **E-papier:** numer zawieszki, imię i nazwisko (albo „NN”), kolor **słowami** na czarnym pasku, tętno, SpO₂, temperatura,
   wynik i stan słownie, kto i kiedy sprawdził, „stan na 12:52”, bateria.
   Stany specjalne: „POMIAR…”, „ALARM: SPRAWDŹ”, „SZUKANY PRZEZ LEKARZA”, „POPRAW CZUJNIK”; przy czarnym tylko numer, imię i „CZARNY”.
-  Odświeżanie od razu przy zmianie koloru, danych, alarmie, szukaniu i breloku, poza tym co 2–5 min.
+  Odświeżanie przy zmianie albo co 3 min.
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -157,6 +225,14 @@ P3;ZNAJDZ
 - Strona sama się odświeża (np. `fetch` co 1–2 s). Bez powiadomień push (wymagają internetu).
 - Bramka stoi centralnie i wyżej, z dala od metalu, antena LoRa pionowo. Przed demo test zasięgu Wi-Fi.
 
+## Zasilanie zawieszki
+
+- Ogniwo 18650 → koszyk → TP4056 → Step-Up **5 V** → pin 5V ESP32-S3. **Ra-02 tylko z 3V3 płytki.**
+- ⚠️ **Nigdy ogniwa bezpośrednio do pinu 3V3** (4,2 V może uszkodzić ESP32).
+- ⚠️ **Przetwornicę ustawić potencjometrem na 5 V przed podłączeniem ESP32.**
+- Jeśli TP4056 ma OUT+/OUT−, zasilanie bierzemy z nich (ochrona przed rozładowaniem).
+- Napięcie baterii: dzielnik 100k/100k na GPIO1.
+
 ## Ryzyka techniczne
 
 - GY-MAX30102 bywa z rezystorami podciągającymi do 1,8 V i ESP32 go nie widzi → skaner I²C; brak 0x57 = zewnętrzne rezystory do 3,3 V.
@@ -165,25 +241,11 @@ P3;ZNAJDZ
 
 ## Do decyzji zespołu
 
-- Ile zawieszek pokazujemy (2× E220 = 1 zawieszka + bramka; reszta dokupiona albo symulowana w bramce z oznaczeniem).
-- Akcelerometr: wykrywanie ruchu (mniej fałszywych alarmów) czy rezygnujemy.
+- Symulacja pogorszenia na scenie (SpO₂ spada w ok. 20 s); jury mówimy, że to symulacja.
 - Bramka: sam buzzer czy też OLED na wypadek awarii tabletu.
 - Obudowa (druk 3D): wymiary, kto projektuje.
 - Lista breloków: ile i jakie ID (L1, L2…).
-
-## Kolejność pracy
-
-1. LoRa: zawieszka wysyła „hello”, bramka wypisuje je w Serial Monitorze.
-2. MAX30102 na kablu: tętno i SpO₂.
-3. TMP117 na kablu: temperatura.
-4. Logika zawieszki: wynik ryzyka, alarmy, LED, buzzer, wysyłka z losowym przesunięciem.
-5. Bramka: odbiór, pamięć pacjentów, potwierdzenia.
-6. Strona na tablet: lista, kolory, dane pacjenta, „znajdź”.
-7. Komendy bramka → zawieszka: kolor, dane, znajdź.
-8. Czytnik NFC i breloki.
-9. E-papier: karta pacjenta.
-10. Zasilanie z ogniwa przez przetwornicę 5 V.
-11. Obudowa, montaż, testy scenariusza demo, nagranie wideo jako plan B.
+- **Akcelerometr: nie w podstawowym planie.** Tylko jeśli po 2:00 zostanie czas.
 
 ## Do oddania (do 6.12, 12:00)
 
@@ -193,32 +255,28 @@ P3;ZNAJDZ
 ## Jak pracować z kodem (wskazówki dla Claude)
 
 - Zespół to studenci IoT: znają podstawy Arduino/ESP i Pythona, dopiero się uczą. Tłumacz prosto i krok po kroku.
-- Język: **C++ (Arduino) w PlatformIO** na obu ESP32-S3, programujemy **obiektowo** (jedna klasa = jedna odpowiedzialność, `Nazwa.h` + `Nazwa.cpp`).
-- **Bez komentarzy w kodzie.** Kod ma się tłumaczyć sam: nazwy klas, metod, zmiennych i komunikaty po polsku bez ogonków, numery rejestrów jako nazwane stałe (`static constexpr`). Wyjaśnienia dawaj w czacie.
-- Kod czytelny i wydajny. Struktura folderów i zasady: `README.md`. Wgrywanie na płytkę: `docs/wgrywanie.md`.
-- `src/zawieszka/` = zawieszka, `src/bramka/` = bramka, `src/wspolne/` = kod na obie (LoRa, formaty wiadomości), `src/testy/` = testy sprzętu.
-- Każdy program to osobny env w `platformio.ini`. Nowy test sprzętu = plik `src/testy/<nazwa>.cpp` + `[env:test_<nazwa>]` oparty na sekcji `[zawieszka_kod]`.
-- Po każdej zmianie kod musi się kompilować: `pio run -e <env>` dla każdego env, którego dotyczy zmiana.
-- Logikę (wynik ryzyka, alarmy, formaty wiadomości) trzymaj w klasach bez zależności od pinów i sprzętu, żeby była prosta do sprawdzenia.
-- Pętla `loop()` nie może się blokować: zamiast `delay()` w kodzie głównym używaj `millis()`.
-- Małe kroki, które da się od razu przetestować na sprzęcie. Każdą nową część najpierw w osobnym teście w `src/testy/`.
+- Trzymaj się podziału z ustaleń: moduł = para `nazwa.h` + `nazwa.cpp` z funkcjami `nazwaStart()` i `nazwaObsluga()`/`nazwaSprawdz()`/`nazwaOdczyt()`, wymiana danych przez zmienne z `wspolne.h`. Pomocnicze funkcje i stałe w `.cpp` jako `static`.
+- Zmieniaj tylko pliki osoby, dla której pracujesz. Zmiany w `wspolne.h` i `zawieszka.ino` uzgadnia cały zespół (scala O1).
+- **Bez komentarzy w kodzie.** Kod ma się tłumaczyć sam: nazwy funkcji, zmiennych i komunikaty po polsku bez ogonków, numery rejestrów i czasy jako nazwane stałe (`constexpr`). Wyjaśnienia dawaj w czacie.
+- Kod czytelny i wydajny. Struktura folderów: `README.md`.
+- **Żadnego `delay()` w kodzie zawieszki i bramki**, tylko `millis()`. W samodzielnych testach w `testy/` `delay()` wolno.
+- Po każdej zmianie kod musi się kompilować dla płytki ESP32S3 Dev Module (z USB CDC On Boot: Enabled).
+- Nową część najpierw sprawdzamy samodzielnym szkicem w `testy/test_<nazwa>/test_<nazwa>.ino`.
 - Przy każdej zmianie podaj, co podłączyć do których pinów i jak sprawdzić, że działa (co ma się pojawić w Serial Monitorze).
-- Nie dodawaj nowych części ani bibliotek spoza listy bez pytania. Biblioteki tylko przez `lib_deps` w `platformio.ini`.
-- Biblioteki: RC522 → `miguelbalboa/MFRC522`. Planowane (do dodania przy danej części): MAX30102 → SparkFun MAX3010x, e-papier → GxEPD2.
+- Nie dodawaj nowych części ani bibliotek spoza listy bez pytania.
 - Wolimy prosty, czytelny kod niż sprytny. Bez skomplikowanej architektury.
-- Gdy coś nie działa, najpierw podejrzewaj okablowanie, zasilanie, adresy I²C i prędkość UART.
+- Gdy coś nie działa, najpierw podejrzewaj okablowanie, zasilanie (Ra-02 tylko 3,3 V!), adresy I²C i piny SPI.
 
 ## Status
 
-- [ ] LoRa: komunikacja zawieszka ⇄ bramka
-- [ ] MAX30102: tętno i SpO₂
-- [ ] TMP117: temperatura
-- [ ] Logika zawieszki: wynik ryzyka, alarmy, LED, buzzer
-- [ ] Bramka: odbiór, pamięć pacjentów, potwierdzenia
-- [ ] Strona na tablet
-- [ ] Komendy bramka → zawieszka
-- [ ] NFC: RC522 w zawieszce, breloki
-- [ ] E-papier
+- [ ] LoRa Ra-02: komunikacja zawieszka ⇄ bramka (O2)
+- [ ] MAX30102: tętno i SpO₂ (O1)
+- [ ] TMP117: temperatura (O1)
+- [ ] Wynik ryzyka i alarmy (O1)
+- [ ] LED i buzzer (O4)
+- [x] NFC: `nfc.cpp` gotowe i kompiluje się; lista `BRELOKI` do uzupełnienia UID-ami (O4)
+- [ ] E-papier (O4)
+- [ ] Bramka: odbiór, pamięć pacjentów, potwierdzenia (O2)
+- [ ] Strona na tablet (O3)
 - [ ] Zasilanie z ogniwa
 - [ ] Obudowa, demo, wideo
-- [x] ADXL345: działał na sprzęcie w MicroPythonie; wersja C++ (`test_adxl345`) do sprawdzenia na płytce, dalsze użycie do decyzji
