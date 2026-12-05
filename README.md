@@ -22,7 +22,6 @@ testy/            testy logiki uruchamiane na laptopie (zwykły Python)
 ## Zasady
 
 - MicroPython na obu płytkach, programujemy obiektowo: jedna klasa = jedna odpowiedzialność.
-- Kod bez komentarzy; nazwy klas, metod i zmiennych po polsku (bez ogonków) mają mówić same za siebie.
 - Piny, progi i stałe tylko w `config.py`, nie rozrzucone po kodzie.
 - Logika (liczenie pulsu/oddechu, alarmy, format wiadomości) nie importuje `machine`, żeby dało się ją testować na laptopie.
 - Kod używany przez obie płytki trafia do `wspolne/`, nigdy nie kopiujemy go do `modul/` ani `bramka/`.
