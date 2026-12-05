@@ -217,14 +217,12 @@ static bool czyPrzerwacWyciszenie(const Wyciszenie &w, int wynikTeraz, const Pun
          nowoKrytyczny(punkty.temperatura, w.punktyPrzy.temperatura);
 }
 
-static Ocena ocen(const Pomiar &p, char kolorPacjenta, const Wyciszenie &w, bool spadekSpo2) {
-  Punkty punkty = policzPunkty(p);
+static Ocena ocen(const Pomiar &p, const Punkty &punkty, char kolorPacjenta, bool spadekSpo2) {
   Ocena ocena;
   ocena.wynik = policzWynik(p, punkty);
   ocena.kodAlarmu = ALARM_BRAK;
 
   if (kolorPacjenta == KOLOR_CZARNY) return ocena;
-  if (w.aktywne && !czyPrzerwacWyciszenie(w, ocena.wynik, punkty)) return ocena;
 
   bool pogorszenie = ocena.wynik >= PROG_SUMY_ALARMU || maPunktyKrytyczne(punkty) || spadekSpo2;
   if (pogorszenie) {
@@ -477,6 +475,14 @@ static void aktualizujWyciszenie() {
   wyciszenie.aktywne = wyciszenieDo != 0 && (long)(wyciszenieDo - millis()) > 0;
 }
 
+static void przerwijWyciszenie() {
+  wyciszenieDo = 0;
+  znaneWyciszenieDo = 0;
+  wyciszenie.aktywne = false;
+  if (kodAlarmu == ALARM_POGORSZENIE) nowyAlarm = true;
+  Serial.println("[czujniki] pogorszenie mimo breloka: koniec wyciszenia");
+}
+
 static void ustawKodAlarmu(int proponowany) {
   unsigned long teraz = millis();
   if (proponowany == kodAlarmu || proponowany == ALARM_BRAK) {
@@ -520,10 +526,13 @@ static void ocenStan() {
 
   Pomiar p = {tetno, spo2, temperatura, stanTemp, palec};
   bool spadekSpo2 = czySpadekSpo2(najwyzszeSpo2ZHistorii(), spo2);
-  Ocena ocena = ocen(p, kolor, wyciszenie, spadekSpo2);
-  ostatniePunkty = policzPunkty(p);
+  Punkty punkty = policzPunkty(p);
+  Ocena ocena = ocen(p, punkty, kolor, spadekSpo2);
+  ostatniePunkty = punkty;
   wynik = ocena.wynik;
   ustawKodAlarmu(ocena.kodAlarmu);
+
+  if (wyciszenie.aktywne && czyPrzerwacWyciszenie(wyciszenie, ocena.wynik, punkty)) przerwijWyciszenie();
 
   if (WYPISUJ_STAN) wypiszStan();
 }

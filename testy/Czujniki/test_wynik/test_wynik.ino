@@ -111,14 +111,12 @@ bool czyPrzerwacWyciszenie(const Wyciszenie &w, int wynik, const Punkty &punkty)
          nowoKrytyczny(punkty.temperatura, w.punktyPrzy.temperatura);
 }
 
-Ocena ocen(const Pomiar &p, char kolor, const Wyciszenie &w, bool spadekSpo2) {
-  Punkty punkty = policzPunkty(p);
+Ocena ocen(const Pomiar &p, const Punkty &punkty, char kolor, bool spadekSpo2) {
   Ocena ocena;
   ocena.wynik = policzWynik(p, punkty);
   ocena.kodAlarmu = ALARM_BRAK;
 
   if (kolor == KOLOR_CZARNY) return ocena;
-  if (w.aktywne && !czyPrzerwacWyciszenie(w, ocena.wynik, punkty)) return ocena;
 
   bool pogorszenie = ocena.wynik >= PROG_SUMY_ALARMU || maPunktyKrytyczne(punkty) || spadekSpo2;
   if (pogorszenie) {
@@ -146,21 +144,26 @@ Pomiar pomiar(int tetno, int spo2, float temperatura) {
   return Pomiar{tetno, spo2, temperatura, STAN_TEMP_OK, true};
 }
 
-Wyciszenie brakWyciszenia() {
-  return Wyciszenie{false, BRAK_ODCZYTU, Punkty{0, 0, 0}};
-}
-
 Wyciszenie wyciszenieOd(const Pomiar &p) {
   Punkty punkty = policzPunkty(p);
   return Wyciszenie{true, policzWynik(p, punkty), punkty};
 }
 
-void sprawdzOcene(const char *opis, const Pomiar &p, char kolor, const Wyciszenie &w, bool spadekSpo2,
-                  int oczekiwanyWynik, int oczekiwanyAlarm) {
-  Ocena ocena = ocen(p, kolor, w, spadekSpo2);
+void sprawdzOcene(const char *opis, const Pomiar &p, char kolor, bool spadekSpo2, int oczekiwanyWynik,
+                  int oczekiwanyAlarm) {
+  Ocena ocena = ocen(p, policzPunkty(p), kolor, spadekSpo2);
   Serial.println(opis);
   sprawdz("wynik", ocena.wynik, oczekiwanyWynik);
   sprawdz("kodAlarmu", ocena.kodAlarmu, oczekiwanyAlarm);
+}
+
+void sprawdzWyciszenie(const char *opis, const Pomiar &p, const Wyciszenie &w, int oczekiwanyAlarm,
+                       bool oczekiwanePrzerwanie) {
+  Punkty punkty = policzPunkty(p);
+  Ocena ocena = ocen(p, punkty, 'Y', false);
+  Serial.println(opis);
+  sprawdz("kodAlarmu (zostaje mimo wyciszenia)", ocena.kodAlarmu, oczekiwanyAlarm);
+  sprawdz("koniec wyciszenia", czyPrzerwacWyciszenie(w, ocena.wynik, punkty), oczekiwanePrzerwanie);
 }
 
 void testGranicSpo2() {
@@ -203,36 +206,34 @@ void testGranicTemperatury() {
 }
 
 void testOcen() {
-  Wyciszenie bez = brakWyciszenia();
-
-  sprawdzOcene("Zdrowy 75 / 98 / 36.6:", pomiar(75, 98, 36.6), 'Y', bez, false, 0, ALARM_BRAK);
-  sprawdzOcene("Lekko podwyzszone 100 / 95 / 36.6:", pomiar(100, 95, 36.6), 'Y', bez, false, 2, ALARM_BRAK);
-  sprawdzOcene("Suma 4, bez alarmu 115 / 93 / 36.6:", pomiar(115, 93, 36.6), 'Y', bez, false, 4, ALARM_BRAK);
-  sprawdzOcene("Suma 5 = alarm 115 / 93 / 38.5:", pomiar(115, 93, 38.5), 'Y', bez, false, 5, ALARM_POGORSZENIE);
-  sprawdzOcene("SpO2 90 = 3 pkt = alarm:", pomiar(75, 90, 36.6), 'Y', bez, false, 3, ALARM_POGORSZENIE);
-  sprawdzOcene("Tetno 135 = 3 pkt = alarm:", pomiar(135, 98, 36.6), 'Y', bez, false, 3, ALARM_POGORSZENIE);
-  sprawdzOcene("Temp 34.8 = 3 pkt = alarm:", pomiar(75, 98, 34.8), 'Y', bez, false, 3, ALARM_POGORSZENIE);
-  sprawdzOcene("Goraczka 39.5 = 2 pkt, bez alarmu:", pomiar(75, 98, 39.5), 'Y', bez, false, 2, ALARM_BRAK);
+  sprawdzOcene("Zdrowy 75 / 98 / 36.6:", pomiar(75, 98, 36.6), 'Y', false, 0, ALARM_BRAK);
+  sprawdzOcene("Lekko podwyzszone 100 / 95 / 36.6:", pomiar(100, 95, 36.6), 'Y', false, 2, ALARM_BRAK);
+  sprawdzOcene("Suma 4, bez alarmu 115 / 93 / 36.6:", pomiar(115, 93, 36.6), 'Y', false, 4, ALARM_BRAK);
+  sprawdzOcene("Suma 5 = alarm 115 / 93 / 38.5:", pomiar(115, 93, 38.5), 'Y', false, 5, ALARM_POGORSZENIE);
+  sprawdzOcene("SpO2 90 = 3 pkt = alarm:", pomiar(75, 90, 36.6), 'Y', false, 3, ALARM_POGORSZENIE);
+  sprawdzOcene("Tetno 135 = 3 pkt = alarm:", pomiar(135, 98, 36.6), 'Y', false, 3, ALARM_POGORSZENIE);
+  sprawdzOcene("Temp 34.8 = 3 pkt = alarm:", pomiar(75, 98, 34.8), 'Y', false, 3, ALARM_POGORSZENIE);
+  sprawdzOcene("Goraczka 39.5 = 2 pkt, bez alarmu:", pomiar(75, 98, 39.5), 'Y', false, 2, ALARM_BRAK);
 
   Pomiar temperaturaWPomiarze = pomiar(75, 98, 33.0);
   temperaturaWPomiarze.stanTemp = STAN_TEMP_POMIAR;
-  sprawdzOcene("Temp jeszcze sie ustala (33.0 nie liczy sie):", temperaturaWPomiarze, 'Y', bez, false, 0, ALARM_BRAK);
+  sprawdzOcene("Temp jeszcze sie ustala (33.0 nie liczy sie):", temperaturaWPomiarze, 'Y', false, 0, ALARM_BRAK);
 
   Pomiar czujnikTempWypadl = pomiar(75, 98, 25.0);
   czujnikTempWypadl.stanTemp = STAN_TEMP_POPRAW;
-  sprawdzOcene("Czujnik temp. wypadl spod pachy:", czujnikTempWypadl, 'Y', bez, false, 0, ALARM_POPRAW_CZUJNIK);
+  sprawdzOcene("Czujnik temp. wypadl spod pachy:", czujnikTempWypadl, 'Y', false, 0, ALARM_POPRAW_CZUJNIK);
 
   Pomiar bezPalca = Pomiar{BRAK_ODCZYTU, BRAK_ODCZYTU, 36.6, STAN_TEMP_OK, false};
-  sprawdzOcene("Klips zsuniety, temp OK:", bezPalca, 'Y', bez, false, 0, ALARM_POPRAW_CZUJNIK);
+  sprawdzOcene("Klips zsuniety, temp OK:", bezPalca, 'Y', false, 0, ALARM_POPRAW_CZUJNIK);
 
   Pomiar nicNieMa = Pomiar{BRAK_ODCZYTU, BRAK_ODCZYTU, NAN, STAN_TEMP_POMIAR, false};
-  sprawdzOcene("Klips zsuniety, temp w pomiarze:", nicNieMa, 'Y', bez, false, BRAK_ODCZYTU, ALARM_POPRAW_CZUJNIK);
+  sprawdzOcene("Klips zsuniety, temp w pomiarze:", nicNieMa, 'Y', false, BRAK_ODCZYTU, ALARM_POPRAW_CZUJNIK);
 
   Pomiar bezPalcaHipotermia = Pomiar{BRAK_ODCZYTU, BRAK_ODCZYTU, 34.5, STAN_TEMP_OK, false};
-  sprawdzOcene("Klips zsuniety, ale hipotermia (alarm wygrywa):", bezPalcaHipotermia, 'Y', bez, false, 3, ALARM_POGORSZENIE);
+  sprawdzOcene("Klips zsuniety, ale hipotermia (alarm wygrywa):", bezPalcaHipotermia, 'Y', false, 3, ALARM_POGORSZENIE);
 
-  sprawdzOcene("Kolor czarny, SpO2 88 (bez alarmu):", pomiar(75, 88, 36.6), 'K', bez, false, 3, ALARM_BRAK);
-  sprawdzOcene("Kolor nienadany '-', SpO2 88:", pomiar(75, 88, 36.6), '-', bez, false, 3, ALARM_POGORSZENIE);
+  sprawdzOcene("Kolor czarny, SpO2 88 (bez alarmu):", pomiar(75, 88, 36.6), 'K', false, 3, ALARM_BRAK);
+  sprawdzOcene("Kolor nienadany '-', SpO2 88:", pomiar(75, 88, 36.6), '-', false, 3, ALARM_POGORSZENIE);
 }
 
 void testTrenduSpo2() {
@@ -241,24 +242,26 @@ void testTrenduSpo2() {
   sprawdz("98 -> 94 to nie spadek", czySpadekSpo2(98, 94), false);
   sprawdz("brak historii", czySpadekSpo2(BRAK_ODCZYTU, 90), false);
 
-  sprawdzOcene("Spadek 98 -> 93 daje alarm mimo wyniku 2:", pomiar(75, 93, 36.6), 'Y', brakWyciszenia(), true, 2,
+  sprawdzOcene("Spadek 98 -> 93 daje alarm mimo wyniku 2:", pomiar(75, 93, 36.6), 'Y', true, 2,
                ALARM_POGORSZENIE);
 }
 
 void testWyciszenia() {
   Wyciszenie przyAlarmie = wyciszenieOd(pomiar(115, 93, 38.5));
-  sprawdzOcene("Wyciszony, stan bez zmian (wynik 5):", pomiar(115, 93, 38.5), 'Y', przyAlarmie, false, 5, ALARM_BRAK);
-  sprawdzOcene("Wyciszony, wynik +1 (5 -> 6):", pomiar(115, 93, 39.5), 'Y', przyAlarmie, false, 6, ALARM_BRAK);
-  sprawdzOcene("Wyciszony, SpO2 nowo 3 pkt (91):", pomiar(115, 91, 38.5), 'Y', przyAlarmie, false, 6, ALARM_POGORSZENIE);
+  sprawdzWyciszenie("Wyciszony, stan bez zmian (wynik 5):", pomiar(115, 93, 38.5), przyAlarmie, ALARM_POGORSZENIE,
+                    false);
+  sprawdzWyciszenie("Wyciszony, wynik +1 (5 -> 6):", pomiar(115, 93, 39.5), przyAlarmie, ALARM_POGORSZENIE, false);
+  sprawdzWyciszenie("Wyciszony, SpO2 nowo 3 pkt (91):", pomiar(115, 91, 38.5), przyAlarmie, ALARM_POGORSZENIE, true);
 
   Wyciszenie przyWyniku3 = wyciszenieOd(pomiar(105, 95, 38.5));
-  sprawdzOcene("Wyciszony przy 3, teraz 5 (+2):", pomiar(115, 93, 38.5), 'Y', przyWyniku3, false, 5, ALARM_POGORSZENIE);
+  sprawdzWyciszenie("Wyciszony przy 3, teraz 5 (+2):", pomiar(115, 93, 38.5), przyWyniku3, ALARM_POGORSZENIE, true);
 
   Wyciszenie przySpo2Krytycznym = wyciszenieOd(pomiar(75, 90, 36.6));
-  sprawdzOcene("Wyciszony przy SpO2 90, dalej 90:", pomiar(75, 90, 36.6), 'Y', przySpo2Krytycznym, false, 3, ALARM_BRAK);
+  sprawdzWyciszenie("Wyciszony przy SpO2 90, dalej 90:", pomiar(75, 90, 36.6), przySpo2Krytycznym, ALARM_POGORSZENIE,
+                    false);
 
-  sprawdzOcene("Wyciszony, klips zsuniety (cisza):", Pomiar{BRAK_ODCZYTU, BRAK_ODCZYTU, 36.6, STAN_TEMP_OK, false}, 'Y',
-               przyAlarmie, false, 0, ALARM_BRAK);
+  sprawdzWyciszenie("Wyciszony, klips zsuniety:", Pomiar{BRAK_ODCZYTU, BRAK_ODCZYTU, 36.6, STAN_TEMP_OK, false},
+                    przyAlarmie, ALARM_POPRAW_CZUJNIK, false);
 }
 
 void setup() {

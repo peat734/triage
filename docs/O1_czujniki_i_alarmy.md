@@ -40,7 +40,7 @@ Wszystko aktualizowane co 1 s, temperatura co 5 s.
 | Zmienna | Kto ustawia | Co robi O1 |
 | --- | --- | --- |
 | `kolor` | O2 (komenda `KOLOR`) | `'K'` (czarny) → `kodAlarmu` zawsze 0 |
-| `wyciszenieDo`, `wynikPrzyWyciszeniu` | O4 (brelok) | do `wyciszenieDo` alarm milczy; wraca, gdy wynik wzrośnie o ≥ 2 pkt albo parametr nowo ma 3 pkt |
+| `wyciszenieDo`, `wynikPrzyWyciszeniu` | O4 (brelok) | wycisza tylko dźwięk (robi to O4), `kodAlarmu` się nie zmienia; gdy wynik wzrośnie o ≥ 2 pkt albo parametr nowo ma 3 pkt, O1 ustawia `wyciszenieDo = 0` i od razu wysyła alarm |
 
 ### Ważne dla O4 (e-papier)
 
@@ -130,6 +130,7 @@ Sama logika, bez czujników, na wpisanych liczbach. **74/74 OK.** Sprawdzane:
 - kolor czarny → zawsze alarm 0,
 - spadek SpO₂ o 5 pkt → alarm 1 nawet przy niskim wyniku,
 - wyciszenie brelokiem: cisza przy tym samym stanie i przy +1 pkt, alarm wraca przy +2 pkt albo nowych 3 pkt w parametrze.
+- Zmiana (wycisza się tylko dźwięk): przy wyciszeniu `kodAlarmu` zostaje 1 albo 3, test sprawdza osobno „koniec wyciszenia”. Po zmianie test się kompiluje, wynik na płytce do sprawdzenia.
 
 ### 4. Ustalanie temperatury (tryb demo)
 
@@ -181,7 +182,7 @@ z `millis()`. Poprawka: czas uderzenia liczony z numeru próbki (100 próbek/s =
 | --- | --- |
 | Brak odczytu parametru | 0 pkt; gdy brak wszystkich pomiarów, `wynik = -1` |
 | Alarm 1 i 3 naraz | wygrywa 1 (pogorszenie) |
-| Wyciszenie brelokiem | wycisza też alarm 3 „popraw czujnik” |
+| Wyciszenie brelokiem | wycisza **tylko dźwięk** (uzgodnione z O4): `kodAlarmu` zostaje, e-papier i tablet dalej pokazują alarm. Pogorszenie: O1 zeruje `wyciszenieDo` i od razu wysyła alarm (`nowyAlarm = true`) |
 | „Spadek SpO₂ w kilka minut” | 5 pkt w oknie 3 min |
 | Temperatura ustalona | zmiana < 0,1 °C przez 60 s albo po 10 min (demo: 15 s albo 30 s) |
 | Temperatura < 30 °C | `stanTemp = 2`, po powrocie powyżej 30 °C pomiar od nowa |
@@ -189,6 +190,7 @@ z `millis()`. Poprawka: czas uderzenia liczony z numeru próbki (100 próbek/s =
 | Potwierdzenie alarmu | stan musi trwać 5 s, zanim `kodAlarmu` się zmieni (mniej fałszywych alarmów) |
 | `nowyAlarm` | `true` przy każdej zmianie na alarm 1 lub 3 (także 1 → 3) |
 | Brak uderzeń przez 5 s przy palcu | `tetno = -1` (nie pokazujemy starej wartości) |
+| Zegar procesora zawieszki | 80 MHz zamiast 240 MHz (`setCpuFrequencyMhz` w `zawieszka.ino`), szacunkowo ok. 15–20 mA mniej; SPI, I²C i `millis()` bez zmian. Działanie na płytce do sprawdzenia |
 
 ## Do zgłoszenia zespołowi
 
@@ -197,6 +199,8 @@ z `millis()`. Poprawka: czas uderzenia liczony z numeru próbki (100 próbek/s =
   Uszkodzony kabel do palca nie wyłącza temperatury, a każdy kabel jest krótszy. Piny 17 i 18 nie były zajęte.
   Zmiana w `wspolne.h`: `PIN_I2C_TEMP_SDA/SCL` i `PIN_I2C_PULS_SDA/SCL` (używa ich tylko `czujniki.cpp`).
   3V3 i GND trzeba rozgałęzić do obu czujników.
+- **Zawieszka na 80 MHz** (oszczędność prądu). Na starcie Serial pokazuje `[zawieszka] CPU: 80 MHz`.
+- `zawieszka/ekran.cpp` (O4): `#include <GxEPD2_BW.h>` musi być **przed** `#include <Fonts/...>`, inaczej Arduino nie znajduje czcionek (`Fonts/FreeSans9pt7b.h: No such file or directory`).
 
 ## Pliki
 
