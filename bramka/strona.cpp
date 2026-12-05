@@ -293,12 +293,19 @@ static void zapiszPotwierdzenie(const String& linia) {
 void stronaOdebrano(const String& liniaSurowa, int rssi) {
   String linia = liniaSurowa;
   linia.trim();
-  if (!linia.startsWith("TRI;")) return;   // inne druzyny
+  if (!linia.startsWith("TRI;")) {
+    Serial.println("[strona] pomijam (brak TRI;): " + linia);   // inne druzyny
+    return;
+  }
 
   if (pole(linia, 2) == "OK") {
     zapiszPotwierdzenie(linia);
+    Serial.println("[strona] potwierdzenie: " + linia);
   } else if (liczbaPol(linia) == POLA_POMIARU) {
     zapiszPomiar(linia, rssi);
+    Serial.println("[strona] pomiar zapisany: " + linia + " (pacjentow: " + String(liczbaPacjentow) + ")");
+  } else {
+    Serial.println("[strona] pomijam (zla liczba pol): " + linia);
   }
 }
 
