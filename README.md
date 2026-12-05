@@ -4,39 +4,40 @@ Projekt drużyny Michałki.
 ## Struktura repo
 
 ```
-wspolne/          kod wgrywany na OBA ESP32: obsługa LoRa (UART E220), format wiadomości
-modul/            ESP32-S3 przy pacjencie
-  main.py         start + główna pętla modułu
-  config.py       piny, ID pacjenta, progi alarmów, interwały
-  czujniki/       jeden plik = jeden czujnik (MAX30102, ADXL345, TMP117)
-  ...             alarmy, diody/brzęczyk/przyciski - osobne pliki w modul/
-bramka/           ESP32 przy lekarzu
-  main.py         start + główna pętla bramki
-  config.py       piny, ustawienia Wi-Fi
-  ...             pamięć pacjentów, serwer HTTP, NFC - osobne pliki w bramka/
-  www/            strona dla tabletu (HTML/CSS/JS)
-testy/            testy logiki uruchamiane na laptopie (zwykły Python)
-  sprzet/         krótkie skrypty sprawdzające jedną część na płytce (LoRa hello, skan I²C...)
-docs/             instrukcje dla zespołu
-wgraj.py          wgrywa modul/ lub bramka/ razem z wspolne/ na płytkę
+platformio.ini        konfiguracja: płytka, biblioteki, środowiska (env) do wgrywania
+src/
+  zawieszka/          ZAWIESZKA na pacjencie (ESP32-S3), env: zawieszka
+    main.cpp          setup() + loop() zawieszki
+    Config.h          piny, progi, lista breloków lekarzy
+    czujniki/         jedna klasa = jeden czujnik (MAX30102, TMP117, ADXL345)
+    ...               wynik ryzyka, alarmy, LED/buzzer, NFC (CzytnikBrelokow), e-papier: osobne klasy
+  bramka/             BRAMKA przy lekarzu (ESP32-S3), env: bramka
+    main.cpp          setup() + loop() bramki
+    ...               pamięć pacjentów, komendy do zawieszek, serwer HTTP, buzzer: osobne klasy
+  wspolne/            kod dla OBU płytek: LoRa (UART E220), formaty wiadomości
+  testy/              jeden plik = jeden test sprzętu, każdy ma swój env test_<nazwa>
+data/                 pliki strony dla tabletu (HTML/CSS/JS), wgrywane do pamięci bramki (LittleFS)
+docs/                 instrukcje dla zespołu
 ```
 
 Jak wgrać kod na płytkę: [docs/wgrywanie.md](docs/wgrywanie.md)
 
 ## Zasady
 
-- MicroPython na obu płytkach, programujemy obiektowo: jedna klasa = jedna odpowiedzialność.
-- Piny, progi i stałe tylko w `config.py`, nie rozrzucone po kodzie.
-- Logika (liczenie pulsu/oddechu, alarmy, format wiadomości) nie importuje `machine`, żeby dało się ją testować na laptopie.
-- Kod używany przez obie płytki trafia do `wspolne/`, nigdy nie kopiujemy go do `modul/` ani `bramka/`.
-- Nowa część sprzętu: najpierw skrypt w `testy/sprzet/`, dopiero potem klasa w `modul/` lub `bramka/`.
+- C++ (Arduino) w PlatformIO, programujemy obiektowo: jedna klasa = jedna odpowiedzialność, para plików `Nazwa.h` + `Nazwa.cpp`.
+- Bez komentarzy w kodzie. Nazwy po polsku bez ogonków, numery rejestrów jako nazwane stałe.
+- Piny, progi i stałe tylko w `Config.h`, nie rozrzucone po kodzie.
+- Kod używany przez obie płytki trafia do `src/wspolne/`, nigdy nie kopiujemy go do `zawieszka/` ani `bramka/`.
+- Biblioteki z zewnątrz dopisujemy w `platformio.ini` (`lib_deps`), nie kopiujemy ich do repo.
+- Nowa część sprzętu: najpierw test w `src/testy/` i nowy env w `platformio.ini`, dopiero potem użycie w `main.cpp`.
 
 ## Gdzie co dodać
 
 | Chcę... | Gdzie |
 | --- | --- |
-| dodać / zmienić czujnik | `modul/czujniki/<czujnik>.py` |
-| zmienić próg alarmu, pin | `modul/config.py` / `bramka/config.py` |
-| zmienić format wiadomości radiowej | `wspolne/` (zmiana działa po obu stronach) |
-| zmienić wygląd strony na tablet | `bramka/www/` |
-| przetestować kawałek sprzętu | `testy/sprzet/` |
+| dodać / zmienić czujnik | `src/zawieszka/czujniki/` |
+| zmienić próg alarmu, pin | `src/zawieszka/Config.h` / `src/bramka/Config.h` |
+| zmienić format wiadomości radiowej | `src/wspolne/` (zmiana działa po obu stronach) |
+| zmienić wygląd strony na tablet | `data/` |
+| przetestować kawałek sprzętu | `src/testy/<nazwa>.cpp` + `[env:test_<nazwa>]` w `platformio.ini` |
+| dodać bibliotekę | `lib_deps` w `platformio.ini` (po uzgodnieniu z zespołem) |

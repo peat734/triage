@@ -1,2 +1,0 @@
-I2C_SDA = 8
-I2C_SCL = 9
