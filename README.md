@@ -17,7 +17,11 @@ bramka/           ESP32 przy lekarzu
   www/            strona dla tabletu (HTML/CSS/JS)
 testy/            testy logiki uruchamiane na laptopie (zwykły Python)
   sprzet/         krótkie skrypty sprawdzające jedną część na płytce (LoRa hello, skan I²C...)
+docs/             instrukcje dla zespołu
+wgraj.sh          wgrywa modul/ lub bramka/ razem z wspolne/ na płytkę
 ```
+
+Jak wgrać kod na płytkę: [docs/wgrywanie.md](docs/wgrywanie.md)
 
 ## Zasady
 
