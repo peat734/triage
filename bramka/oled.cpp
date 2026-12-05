@@ -8,8 +8,8 @@
 
 // ---------- Ustawienia ----------
 
-static constexpr int PIN_SDA = 8;
-static constexpr int PIN_SCL = 9;
+static constexpr int PIN_SDA = 17;
+static constexpr int PIN_SCL = 18;
 static constexpr uint8_t ADRES_OLED = 0x3C;
 static constexpr uint32_t PREDKOSC_I2C = 400000;      // krotkie kable, szybkie odswiezanie
 static constexpr unsigned long ODSWIEZANIE_MS = 500;  // co tyle miga alarm
@@ -35,6 +35,31 @@ static void linia(int y, const String& tekst, bool odwrocona) {
   ekran.setTextColor(SH110X_WHITE);
 }
 
+// "ALARM 7: P1 P2 P3 +4" - liczba, tyle numerow ile sie zmiesci, reszta jako "+N"
+static String liniaZLista(const String& etykieta, const String& lista) {
+  int ile = 1;
+  for (unsigned int i = 0; i < lista.length(); i++) {
+    if (lista[i] == ' ') ile++;
+  }
+
+  String tekst = etykieta + " " + String(ile) + ":";
+  int pokazane = 0;
+  int start = 0;
+  while (start < (int)lista.length()) {
+    int koniec = lista.indexOf(' ', start);
+    if (koniec < 0) koniec = lista.length();
+    String numer = lista.substring(start, koniec);
+    bool ostatni = (pokazane == ile - 1);
+    int miejsceNaReszte = ostatni ? 0 : 4;   // " +NN"
+    if ((int)(tekst.length() + 1 + numer.length()) > ZNAKI_W_LINII - miejsceNaReszte) break;
+    tekst += " " + numer;
+    pokazane++;
+    start = koniec + 1;
+  }
+  if (pokazane < ile) tekst += " +" + String(ile - pokazane);
+  return tekst;
+}
+
 static void rysuj() {
   String alarmy = stronaAlarmy();
   String czujnik = stronaPoprawCzujnik();
@@ -55,12 +80,12 @@ static void rysuj() {
 
   // alarmy: migajacy, odwrocony pasek
   if (alarmy.length() > 0) {
-    linia(33, "ALARM: " + alarmy, migniecie);
+    linia(33, liniaZLista("ALARM", alarmy), migniecie);
   } else {
     linia(33, "Brak alarmow", false);
   }
-  if (czujnik.length() > 0) linia(44, "Czujnik: " + czujnik, false);
-  if (cisza.length() > 0) linia(55, "Brak sygn: " + cisza, false);
+  if (czujnik.length() > 0) linia(44, liniaZLista("Czujnik", czujnik), false);
+  if (cisza.length() > 0) linia(55, liniaZLista("Brak sygn", cisza), false);
 
   ekran.display();
 }

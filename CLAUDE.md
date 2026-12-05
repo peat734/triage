@@ -69,7 +69,7 @@ Zadanie hackathonu: „Autonomiczny Węzeł Przetrwania”, czyli działanie off
 | O1 | SparkFun MAX3010x Pulse and Proximity Sensor Library, SparkFun TMP117 |
 | O4 | GxEPD2, MFRC522 (miguelbalboa), Adafruit NeoPixel |
 | O2 | LoRa (Sandeep Mistry) |
-| O3 | wbudowane `WiFi.h` i `WebServer.h`; Adafruit SH110X (OLED 1,3" SH1106 na I²C: SDA 8, SCL 9, adres 0x3C) |
+| O3 | wbudowane `WiFi.h` i `WebServer.h`; Adafruit SH110X (OLED 1,3" SH1106 na I²C: SDA 17, SCL 18, adres 0x3C) |
 
 ## Wspólne zmienne zawieszki (`zawieszka/wspolne.h`)
 
