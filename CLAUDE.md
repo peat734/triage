@@ -113,13 +113,14 @@ void loop() {
 - `ledBuzzerObsluga()` (O4): diody i dźwięk według stanu.
 - `ekranObsluga()` (O4): e-papier przy zmianie albo co 3 min.
 - Każda funkcja robi swoje szybko i wraca. **Żadnego `delay()`, tylko `millis()`.**
-- W `setup()` każdy moduł ma swoją funkcję `...Start()`. `SPI.begin(SCK, MISO, MOSI)` jest raz w `setup()`, bo SPI dzielą LoRa, RC522 i e-papier. `Wire.begin(SDA, SCL)` jest w `czujnikiStart()`.
+- W `setup()` każdy moduł ma swoją funkcję `...Start()`. `SPI.begin(SCK, MISO, MOSI)` jest raz w `setup()`, bo SPI dzielą LoRa, RC522 i e-papier. `Wire.begin()` i `Wire1.begin()` są w `czujnikiStart()`: każdy czujnik ma własną magistralę I²C, żeby uszkodzony kabel do palca nie wyłączał temperatury.
 
 ## Piny zawieszki (ESP32-S3) – propozycja z ustaleń, w kodzie w `wspolne.h`
 
 | Kto | Co | Piny |
 | --- | --- | --- |
-| O1 | I²C (MAX30102 0x57, TMP117 0x48) | SDA 8, SCL 9 |
+| O1 | I²C `Wire`: TMP117 (adres **0x49**, pacha) | SDA 8, SCL 9 |
+| O1 | I²C `Wire1`: MAX30102 (0x57, palec) | SDA 17, SCL 18 |
 | O2 | Ra-02 SX1278 (SPI, **tylko 3,3 V!**) | NSS (CS) 5, RST 6, DIO0 7 |
 | O4 | SPI wspólne | SCK 12, MOSI 11, MISO 13 |
 | O4 | E-papier | CS 10, DC 14, RST 42, BUSY 41 |
@@ -129,6 +130,9 @@ void loop() {
 | O4 | Napięcie baterii (dzielnik 100k/100k) | 1 |
 
 ⚠️ Unikać: 0, 3, 45, 46 (piny startowe), 19 i 20 (USB), 35–37 (pamięć w wersji N8R8), 48 (często dioda RGB).
+
+`wspolne.h` ma drugi zestaw pinów (`#else`) dla zwykłego **ESP32-DevKit (WROOM-32)**, na którym O1 testuje czujniki.
+Wybiera się sam według płytki ustawionej w Arduino IDE. ⚠️ Na WROOM-32 **nigdy pinów 6–11** (pamięć flash, płytka resetuje się w kółko) ani 1 i 3 (port szeregowy).
 
 ## LoRa Ra-02 SX1278 (433 MHz, SPI)
 
