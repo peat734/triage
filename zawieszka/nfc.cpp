@@ -12,6 +12,7 @@ struct Brelok {
 };
 
 static const std::vector<Brelok> BRELOKI = {
+  {"B4EBCCE5","L1"},
 };
 
 static constexpr unsigned long CZAS_WYCISZENIA_MS = 5UL * 60UL * 1000UL;
@@ -19,6 +20,7 @@ static constexpr unsigned long ODSTEP_SPRAWDZANIA_MS = 200;
 
 static MFRC522 czytnik(PIN_RC522_CS, PIN_RC522_RST);
 static unsigned long ostatnieSprawdzenie = 0;
+static unsigned long chwilaSprawdzenia = 0;
 
 static String odczytajUid() {
   if (!czytnik.PICC_IsNewCardPresent() || !czytnik.PICC_ReadCardSerial()) {
@@ -48,6 +50,14 @@ void nfcStart() {
   Serial.printf("RC522 wersja: 0x%02X\n", czytnik.PCD_ReadRegister(MFRC522::VersionReg));
 }
 
+unsigned long nfcChwilaSprawdzenia() {
+  return chwilaSprawdzenia;
+}
+
+bool alarmWyciszony() {
+  return static_cast<long>(wyciszenieDo - millis()) > 0;
+}
+
 void nfcSprawdz() {
   if (millis() - ostatnieSprawdzenie < ODSTEP_SPRAWDZANIA_MS) {
     return;
@@ -64,6 +74,7 @@ void nfcSprawdz() {
     return;
   }
   sprawdzil = lekarz;
+  chwilaSprawdzenia = millis();
   wyciszenieDo = millis() + CZAS_WYCISZENIA_MS;
   wynikPrzyWyciszeniu = wynik;
   szukanie = false;
