@@ -3,10 +3,10 @@
 #include <Adafruit_SH110X.h>
 
 // Test OLED 1,3" SH1106 (I2C) na bramce: skaner I2C + napis na ekranie.
-// Podlaczenie: GND-GND, VCC-3V3, SDA-GPIO8, SCL-GPIO9.
+// Podlaczenie: GND-GND, VCC-3V3, SDA-GPIO17, SCL-GPIO18.
 
-constexpr int PIN_SDA = 8;
-constexpr int PIN_SCL = 9;
+constexpr int PIN_SDA = 17;
+constexpr int PIN_SCL = 18;
 constexpr uint8_t ADRES_OLED = 0x3C;
 
 Adafruit_SH1106G ekran(128, 64, &Wire, -1);
