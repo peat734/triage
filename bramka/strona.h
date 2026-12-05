@@ -25,3 +25,26 @@ int stronaLiczbaPacjentow();
 String stronaAlarmy();          // np. "P4 P7" - alarm pogorszenia (bez czarnych i bez zgubionych)
 String stronaPoprawCzujnik();   // np. "P5" - zsuniety klips
 String stronaBrakSygnalu();     // np. "P2" - cisza ponad 60 s
+
+// Jeden pacjent do pokazania na OLED-zie (kopia, zmiany nic nie psuja)
+struct PacjentWidok {
+  String id;
+  String imie;
+  String miejsce;
+  String sprawdzil;
+  int tetno;                  // -1 = brak odczytu
+  int spo2;
+  float temperatura;          // NAN = brak odczytu
+  int wynik;
+  int kodAlarmu;              // 0 brak, 1 pogorszenie, 3 popraw czujnik
+  int bateria;
+  char kolor;                 // 'G', 'Y', 'R', 'K', '-' = jeszcze nie nadany
+  bool alarm;                 // alarm pogorszenia liczony jak na tablecie
+  bool brakSygnalu;
+  unsigned long sekundOdSygnalu;
+  long sekundOdSprawdzenia;   // -1 = jeszcze nie sprawdzony
+};
+
+// pacjent na pozycji "pozycja" w kolejnosci jak na tablecie (0 = najpilniejszy);
+// false, gdy nie ma takiej pozycji
+bool stronaPacjentWgPilnosci(int pozycja, PacjentWidok& widok);

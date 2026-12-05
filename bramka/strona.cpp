@@ -7,7 +7,7 @@
 
 static const char* NAZWA_WIFI = "TRIAGE";
 static const char* HASLO_WIFI = "triage2026";   // min. 8 znakow, zmien przed demo jesli chcesz
-static constexpr int MAKS_PACJENTOW = 10;
+static constexpr int MAKS_PACJENTOW = 30;
 static constexpr int MAKS_KOMEND = 8;
 static constexpr int MAKS_DLUGOSC_TEKSTU = 30;
 static constexpr unsigned long CISZA_MS = 60000;  // po tylu ms bez wiadomosci: "brak sygnalu"
@@ -353,6 +353,46 @@ int stronaLiczbaPacjentow() { return liczbaPacjentow; }
 String stronaAlarmy() { return listaPacjentow(maAlarm); }
 String stronaPoprawCzujnik() { return listaPacjentow(maZlyCzujnik); }
 String stronaBrakSygnalu() { return listaPacjentow(brakSygnalu); }
+
+// ta sama kolejnosc co na tablecie: alarmy na gorze, potem wg wyniku, czarni na dole
+static int priorytet(const Pacjent& p) {
+  if (p.kolor == 'K') return -100;
+  return (maAlarm(p) ? 1000 : 0) + p.wynik;
+}
+
+bool stronaPacjentWgPilnosci(int pozycja, PacjentWidok& widok) {
+  if (pozycja < 0 || pozycja >= liczbaPacjentow) return false;
+
+  // sortowanie przez wstawianie numerow pacjentow (przy rownym priorytecie: kolejnosc zgloszenia)
+  int kolejnosc[MAKS_PACJENTOW];
+  for (int i = 0; i < liczbaPacjentow; i++) {
+    int j = i;
+    while (j > 0 && priorytet(pacjenci[kolejnosc[j - 1]]) < priorytet(pacjenci[i])) {
+      kolejnosc[j] = kolejnosc[j - 1];
+      j--;
+    }
+    kolejnosc[j] = i;
+  }
+
+  const Pacjent& p = pacjenci[kolejnosc[pozycja]];
+  unsigned long teraz = millis();
+  widok.id = p.id;
+  widok.imie = p.imie;
+  widok.miejsce = p.miejsce;
+  widok.sprawdzil = p.sprawdzil;
+  widok.tetno = p.tetno;
+  widok.spo2 = p.spo2;
+  widok.temperatura = p.temperatura;
+  widok.wynik = p.wynik;
+  widok.kodAlarmu = p.kodAlarmu;
+  widok.bateria = p.bateria;
+  widok.kolor = p.kolor;
+  widok.alarm = maAlarm(p);
+  widok.brakSygnalu = brakSygnalu(p);
+  widok.sekundOdSygnalu = (teraz - p.ostatniaWiadomosc) / 1000;
+  widok.sekundOdSprawdzenia = p.sprawdzonyKiedy == 0 ? -1 : (long)((teraz - p.sprawdzonyKiedy) / 1000);
+  return true;
+}
 
 // ---------- Obsluga zapytan z tabletu ----------
 
