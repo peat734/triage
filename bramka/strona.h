@@ -22,7 +22,7 @@ String stronaPobierzKomende();
 
 // Stan pacjentow dla OLED-a (i buzzera):
 int stronaLiczbaPacjentow();
-String stronaAlarmy();          // np. "P4 P7" - alarm pogorszenia (bez czarnych i bez zgubionych)
+String stronaAlarmy();          // np. "P4 P7" - alarm pogorszenia, wezwanie lekarza albo SOS (jeszcze nieprzyjete)
 String stronaPoprawCzujnik();   // np. "P5" - zsuniety klips
 String stronaBrakSygnalu();     // np. "P2" - cisza ponad 60 s
 
@@ -36,7 +36,7 @@ struct PacjentWidok {
   int spo2;
   float temperatura;          // NAN = brak odczytu
   int wynik;
-  int kodAlarmu;              // 0 brak, 1 pogorszenie, 3 popraw czujnik
+  int kodAlarmu;              // 0 brak, 1 pogorszenie, 3 popraw czujnik, 4 wezwanie lekarza, 5 SOS
   int bateria;
   char kolor;                 // 'G', 'Y', 'R', 'K', '-' = jeszcze nie nadany
   bool alarm;                 // alarm pogorszenia liczony jak na tablecie

@@ -14,6 +14,8 @@ static constexpr uint8_t ADRES_OLED = 0x3C;
 static constexpr uint32_t PREDKOSC_I2C = 400000;      // krotkie kable, szybkie odswiezanie
 static constexpr unsigned long ODSWIEZANIE_MS = 500;  // co tyle miga alarm
 static constexpr int ZNAKI_W_LINII = 21;              // 128 px / 6 px na znak
+static constexpr int KOD_WEZWANIE = 4;
+static constexpr int KOD_SOS = 5;
 
 // przyciski: jedna nozka do pinu, druga do GND (wewnetrzny pull-up)
 static constexpr int PIN_PRZYCISK_GORA = 16;
@@ -191,6 +193,8 @@ static void rysujPacjenta(int pozycja) {
   // kolor na czarnym pasku jak na e-papierze, przy alarmie pasek miga
   String stan = "";
   if (p.brakSygnalu) stan = " BRAK SYGN";
+  else if (p.kodAlarmu == KOD_SOS) stan = " SOS";
+  else if (p.kodAlarmu == KOD_WEZWANIE) stan = " WEZWANIE";
   else if (p.alarm) stan = " ALARM";
   else if (p.kodAlarmu == 3 && p.kolor != 'K') stan = " CZUJNIK";
   linia(22, nazwaKoloru(p.kolor) + stan, p.alarm ? migniecie : true);
