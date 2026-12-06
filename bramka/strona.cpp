@@ -10,6 +10,8 @@ static const char* HASLO_WIFI = "triage2026";   // min. 8 znakow, zmien przed de
 static constexpr int MAKS_PACJENTOW = 30;
 static constexpr int MAKS_KOMEND = 8;
 static constexpr int MAKS_DLUGOSC_TEKSTU = 30;
+static constexpr int KOD_WEZWANIE = 4;
+static constexpr int KOD_SOS = 5;
 static constexpr unsigned long CISZA_MS = 60000;  // po tylu ms bez wiadomosci: "brak sygnalu"
 static constexpr int POLA_POMIARU = 10;          // TRI;id;nr;tetno;spo2;temp;wynik;alarm;bateria;sprawdzil
 
@@ -34,6 +36,7 @@ struct Pacjent {
   String miejsce = "";
   bool danePotwierdzone = true;
   bool szukany = false;             // wyslano ZNAJDZ, czekamy na brelok
+  bool wezwaniePrzyjete = false;
 };
 
 static Pacjent pacjenci[MAKS_PACJENTOW];
@@ -75,7 +78,7 @@ main{padding:10px;display:grid;gap:10px}
 .akcje{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
 .akcje button{font-size:16px;padding:10px 14px;border:0;border-radius:8px;color:#000}
 .bG{background:#2b2}.bY{background:#eb2}.bR{background:#e22;color:#fff!important}.bK{background:#000;color:#fff!important;border:2px solid #fff!important}
-.bZ{background:#39f}.bD{background:#bbb}
+.bZ{background:#39f}.bD{background:#bbb}.bW{background:#fff;font-weight:bold}
 #pusto{color:#888;text-align:center;padding:40px}
 #okno{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);align-items:center;justify-content:center;z-index:10}
 #okno.widoczne{display:flex}
@@ -101,8 +104,9 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function temu(s){return s<60?s+' s temu':Math.floor(s/60)+' min temu'}
 function brak(v,j){return v===null||v<0?'–':v+j}
 function cisza(p){return p.ciszaSek>60}
-function alarm1(p){return p.alarm==1&&p.kolor!='K'&&!cisza(p)}
-function priorytet(p){return p.kolor=='K'?-100:(alarm1(p)?1000:0)+p.wynik}
+function wezwanie(p){return p.alarm==4||p.alarm==5}
+function alarm1(p){if(cisza(p))return false;if(wezwanie(p))return !p.wezPrzyj;return p.alarm==1&&p.kolor!='K'}
+function priorytet(p){if(p.alarm==5&&alarm1(p))return 2000;if(p.kolor=='K'&&!wezwanie(p))return -100;return (alarm1(p)?1000:0)+p.wynik}
 
 function pisk(czest,ms,glosnosc){
   if(!audio)return;
@@ -122,6 +126,10 @@ function karta(p){
   let klasy='k '+p.kolor;
   let stan='stabilny';
   if(cisza(p)){klasy+=' cisza';stan='<span class="zle">BRAK SYGNAŁU '+temu(p.ciszaSek)+'</span>'}
+  else if(wezwanie(p)){
+    if(!p.wezPrzyj)klasy+=' alarm';
+    stan='<span class="zle">'+(p.alarm==5?'SOS: PACJENT W ZŁYM STANIE':'PACJENT WZYWA LEKARZA')+'</span>'+(p.wezPrzyj?' · przyjęte (wysyłanie…)':'');
+  }
   else if(p.kolor=='K'){stan='CZARNY'}
   else if(p.alarm==1){klasy+=' alarm';stan='<span class="zle">ALARM: SPRAWDŹ</span>'}
   else if(p.alarm==3){klasy+=' czujnik';stan='<span class="uwaga">POPRAW CZUJNIK</span>'}
@@ -136,6 +144,7 @@ function karta(p){
    '<div class="w3"><span>'+stan+'</span><span>'+sprawdzony+'</span><span>bateria '+brak(p.bateria,'%')+'</span>'+
      '<span>sygnał '+temu(p.ciszaSek)+' ('+p.rssi+' dBm)</span></div>'+
    '<div class="akcje">'+
+     (wezwanie(p)&&!p.wezPrzyj?'<button class="bW" data-a="wezok" data-id="'+esc(p.id)+'">Przyjmij wezwanie</button>':'')+
      '<button class="bG" data-a="kolor" data-k="G" data-id="'+esc(p.id)+'">Zielony</button>'+
      '<button class="bY" data-a="kolor" data-k="Y" data-id="'+esc(p.id)+'">Żółty</button>'+
      '<button class="bR" data-a="kolor" data-k="R" data-id="'+esc(p.id)+'">Czerwony</button>'+
@@ -166,6 +175,8 @@ document.getElementById('lista').onclick=function(e){
     wyslij('/kolor',{id:id,k:b.dataset.k});
   }else if(b.dataset.a=='znajdz'){
     wyslij('/znajdz',{id:id});
+  }else if(b.dataset.a=='wezok'){
+    wyslij('/wezok',{id:id});
   }else if(b.dataset.a=='dane'){
     otworzOkno(id,p);
   }
@@ -295,6 +306,7 @@ static void zapiszPomiar(const String& linia, int rssi) {
   p->wynik = liczbaLubBrak(pole(linia, 6));
   p->kodAlarmu = liczbaLubBrak(pole(linia, 7));
   if (p->kodAlarmu < 0) p->kodAlarmu = 0;
+  if (p->kodAlarmu != KOD_WEZWANIE && p->kodAlarmu != KOD_SOS) p->wezwaniePrzyjete = false;
   p->bateria = liczbaLubBrak(pole(linia, 8));
 
   String sprawdzil = pole(linia, 9);
@@ -356,8 +368,14 @@ static bool brakSygnalu(const Pacjent& p) {
   return millis() - p.ostatniaWiadomosc > CISZA_MS;
 }
 
+static bool maWezwanie(const Pacjent& p) {
+  return p.kodAlarmu == KOD_WEZWANIE || p.kodAlarmu == KOD_SOS;
+}
+
 static bool maAlarm(const Pacjent& p) {
-  return p.kodAlarmu == 1 && p.kolor != 'K' && !brakSygnalu(p);
+  if (brakSygnalu(p)) return false;
+  if (maWezwanie(p)) return !p.wezwaniePrzyjete;
+  return p.kodAlarmu == 1 && p.kolor != 'K';
 }
 
 static bool maZlyCzujnik(const Pacjent& p) {
@@ -382,7 +400,8 @@ String stronaBrakSygnalu() { return listaPacjentow(brakSygnalu); }
 
 // ta sama kolejnosc co na tablecie: alarmy na gorze, potem wg wyniku, czarni na dole
 static int priorytet(const Pacjent& p) {
-  if (p.kolor == 'K') return -100;
+  if (p.kodAlarmu == KOD_SOS && maAlarm(p)) return 2000;
+  if (p.kolor == 'K' && !maWezwanie(p)) return -100;
   return (maAlarm(p) ? 1000 : 0) + p.wynik;
 }
 
@@ -450,6 +469,7 @@ static void wyslijDane() {
     json += ",\"miejsce\":" + jsonTekst(p.miejsce);
     json += ",\"danePotw\":" + String(p.danePotwierdzone ? "true" : "false");
     json += ",\"szukany\":" + String(p.szukany ? "true" : "false");
+    json += ",\"wezPrzyj\":" + String(p.wezwaniePrzyjete ? "true" : "false");
     json += "}";
   }
   json += "]";
@@ -507,6 +527,17 @@ static void znajdz() {
   serwer.send(200, "text/plain", "ok");
 }
 
+static void przyjmijWezwanie() {
+  Pacjent* p = pacjentZZapytania();
+  if (p == nullptr) return;
+  if (!dodajKomende("TRI;" + p->id + ";WEZOK")) {
+    serwer.send(503, "text/plain", "kolejka pelna, sprobuj za chwile");
+    return;
+  }
+  p->wezwaniePrzyjete = true;
+  serwer.send(200, "text/plain", "ok");
+}
+
 // ---------- Start i petla ----------
 
 void stronaSetup() {
@@ -522,6 +553,7 @@ void stronaSetup() {
   serwer.on("/kolor", HTTP_POST, ustawKolor);
   serwer.on("/pacjent", HTTP_POST, ustawDanePacjenta);
   serwer.on("/znajdz", HTTP_POST, znajdz);
+  serwer.on("/wezok", HTTP_POST, przyjmijWezwanie);
   serwer.onNotFound([]() { serwer.send(404, "text/plain", "nie ma takiej strony"); });
   serwer.begin();
 }

@@ -42,6 +42,13 @@ TRI;P4;2;61;97;36.4;0;0;40;L1
 TRI;P3;OK;KOLOR
 TRI;P3;OK;DANE
 
+=== 11. Przyciski zawieszki: wezwanie lekarza (4) i SOS (5) (tablet: czerwona karta + przycisk "Przyjmij wezwanie", SOS na samej gorze, buzzer bramki: alarm) ===
+TRI;P1;4;80;97;36.7;1;4;90;-
+TRI;P2;4;85;96;36.9;1;5;75;-
+Po kliknieciu "Przyjmij wezwanie" Serial pokaze "komenda do wyslania: TRI;P1;WEZOK". Bez radia odwolaj wezwanie recznie:
+TRI;P1;5;80;97;36.7;1;0;90;-
+TRI;P2;5;85;96;36.9;1;0;75;-
+
 === 10. Linie, ktore maja byc POMINIETE (Serial: "pomijam ...", nic sie nie zmienia) ===
 HELLO;P1;1;72;98;36.6;0;0;95;L1
 TRI;P1;1;72;98
