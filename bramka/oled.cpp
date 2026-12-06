@@ -16,9 +16,9 @@ static constexpr unsigned long ODSWIEZANIE_MS = 500;  // co tyle miga alarm
 static constexpr int ZNAKI_W_LINII = 21;              // 128 px / 6 px na znak
 
 // przyciski: jedna nozka do pinu, druga do GND (wewnetrzny pull-up)
-static constexpr int PIN_PRZYCISK_GORA = 15;
-static constexpr int PIN_PRZYCISK_DOL = 16;
-static constexpr int PIN_PRZYCISK_START = 21;
+static constexpr int PIN_PRZYCISK_GORA = 16;
+static constexpr int PIN_PRZYCISK_DOL = 15;
+static constexpr int PIN_PRZYCISK_START = 14;
 static constexpr unsigned long DRGANIA_STYKOW_MS = 40;
 static constexpr unsigned long POWROT_DO_STARTU_MS = 30000;  // bez klikniec wracamy do ekranu startowego
 
