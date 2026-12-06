@@ -77,10 +77,22 @@ main{padding:10px;display:grid;gap:10px}
 .bG{background:#2b2}.bY{background:#eb2}.bR{background:#e22;color:#fff!important}.bK{background:#000;color:#fff!important;border:2px solid #fff!important}
 .bZ{background:#39f}.bD{background:#bbb}
 #pusto{color:#888;text-align:center;padding:40px}
+#okno{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);align-items:center;justify-content:center;z-index:10}
+#okno.widoczne{display:flex}
+#okno form{background:#222;padding:18px;border-radius:12px;width:min(440px,92vw);display:grid;gap:14px}
+#okno h2{margin:0;font-size:22px}
+#okno label{display:grid;gap:6px;font-size:16px}
+#okno input{font-size:20px;padding:10px;border-radius:8px;border:1px solid #555;background:#111;color:#eee}
 </style></head><body>
 <header><div><h1>Triage</h1><div id="stan">łączenie…</div></div>
 <button id="start">Start monitoringu</button></header>
 <main id="lista"><div id="pusto">Czekam na pierwsze zawieszki…</div></main>
+<div id="okno"><form id="formDane">
+<h2 id="oknoTytul">Dane pacjenta</h2>
+<label>Imię i nazwisko<input id="pImie" maxlength="30" placeholder="puste = NN" autocomplete="off"></label>
+<label>Miejsce<input id="pMiejsce" maxlength="30" placeholder="np. przy wejściu B" autocomplete="off"></label>
+<div class="akcje"><button type="submit" class="bG">Zapisz</button><button type="button" id="anuluj" class="bD">Anuluj</button></div>
+</form></div>
 <script>
 const NAZWY={G:'ZIELONY',Y:'ŻÓŁTY',R:'CZERWONY',K:'CZARNY','-':'BRAK KOLORU'};
 let audio=null,dane=[],licznik=0;
@@ -155,12 +167,26 @@ document.getElementById('lista').onclick=function(e){
   }else if(b.dataset.a=='znajdz'){
     wyslij('/znajdz',{id:id});
   }else if(b.dataset.a=='dane'){
-    const imie=prompt('Imię i nazwisko (puste = NN):',p&&p.imie!='NN'?p.imie:'');
-    if(imie===null)return;
-    const miejsce=prompt('Miejsce:',p?p.miejsce:'');
-    if(miejsce===null)return;
-    wyslij('/pacjent',{id:id,imie:imie,miejsce:miejsce});
+    otworzOkno(id,p);
   }
+};
+
+let edytowany=null;
+const okno=document.getElementById('okno'),pImie=document.getElementById('pImie'),pMiejsce=document.getElementById('pMiejsce');
+function otworzOkno(id,p){
+  edytowany=id;
+  document.getElementById('oknoTytul').textContent='Dane pacjenta '+id;
+  pImie.value=p&&p.imie!='NN'?p.imie:'';
+  pMiejsce.value=p?p.miejsce:'';
+  okno.classList.add('widoczne');
+  pImie.focus();
+}
+function zamknijOkno(){okno.classList.remove('widoczne')}
+document.getElementById('anuluj').onclick=zamknijOkno;
+document.getElementById('formDane').onsubmit=function(e){
+  e.preventDefault();
+  wyslij('/pacjent',{id:edytowany,imie:pImie.value,miejsce:pMiejsce.value});
+  zamknijOkno();
 };
 
 function pobierz(){
